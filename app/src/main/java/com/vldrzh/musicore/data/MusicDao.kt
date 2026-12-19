@@ -21,4 +21,10 @@ interface MusicDao {
 
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE")
     fun tracks(): Flow<List<Track>>
+
+    @Query("SELECT COUNT(*) FROM tracks")
+    fun trackCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM playlists")
+    fun playlistCount(): Flow<Int>
 }

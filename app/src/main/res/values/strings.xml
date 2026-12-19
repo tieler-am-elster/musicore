@@ -2,5 +2,9 @@
 <resources>
     <string name="app_name">Musicore</string>
     <string name="hello">Hello from Musicore</string>
+    <string name="library_size">Songs: %1$d, playlists: %2$d</string>
+    <string name="import_backup">Import Metrolist backup</string>
+    <string name="import_done">Import finished. New songs: %1$d, already here: %2$d, playlists: %3$d</string>
+    <string name="import_failed">The import failed, and nothing was changed.</string>
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

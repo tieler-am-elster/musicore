@@ -47,4 +47,30 @@ data class Track(
     val albumId: Long? = null,
     val trackNumber: Int? = null,
     val durationMs: Long? = null,
+    val liked: Boolean = false,
+)
+
+@Entity(tableName = "playlists", indices = [Index("metrolistId", unique = true)])
+data class Playlist(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** Metrolist's own playlist ID, which stays the same from one backup to the next. */
+    val metrolistId: String,
+    /** YouTube Music playlist ID; null for playlists that exist only in Metrolist. */
+    val youtubeId: String? = null,
+)
+
+@Entity(
+    tableName = "playlist_tracks",
+    primaryKeys = ["playlistId", "position"],
+    foreignKeys = [
+        ForeignKey(entity = Playlist::class, parentColumns = ["id"], childColumns = ["playlistId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Track::class, parentColumns = ["id"], childColumns = ["trackId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("trackId")],
+)
+data class PlaylistTrack(
+    val playlistId: Long,
+    val position: Int,
+    val trackId: Long,
 )
