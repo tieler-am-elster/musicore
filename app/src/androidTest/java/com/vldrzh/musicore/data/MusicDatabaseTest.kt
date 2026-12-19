@@ -34,12 +34,12 @@ class MusicDatabaseTest {
     fun tracksSurviveReopening() = runBlocking {
         val artist = db.musicDao().insert(Artist(name = "Artist"))
         val album = db.musicDao().insert(Album(title = "Album", artistId = artist, year = 2006))
-        val id = db.musicDao().insert(Track(title = "Song", artistId = artist, albumId = album, trackNumber = 1))
+        val id = db.musicDao().insert(Track(videoId = "v1", title = "Song", artistId = artist, albumId = album, trackNumber = 1))
 
         db.close()
         db = MusicDatabase.open(context, name)
 
-        val expected = Track(id = id, title = "Song", artistId = artist, albumId = album, trackNumber = 1)
+        val expected = Track(id = id, videoId = "v1", title = "Song", artistId = artist, albumId = album, trackNumber = 1)
         assertEquals(listOf(expected), db.musicDao().tracks().first())
     }
 
@@ -47,7 +47,7 @@ class MusicDatabaseTest {
     fun deletingAnAlbumKeepsItsTracks() = runBlocking {
         val artist = db.musicDao().insert(Artist(name = "Artist"))
         val album = db.musicDao().insert(Album(title = "Album", artistId = artist))
-        db.musicDao().insert(Track(title = "Song", artistId = artist, albumId = album))
+        db.musicDao().insert(Track(videoId = "v1", title = "Song", artistId = artist, albumId = album))
 
         db.musicDao().deleteAlbum(album)
 
@@ -56,7 +56,17 @@ class MusicDatabaseTest {
 
     @Test
     fun trackNeedsAnExistingArtist() {
-        val result = runCatching { runBlocking { db.musicDao().insert(Track(title = "Song", artistId = 99)) } }
+        val result = runCatching { runBlocking { db.musicDao().insert(Track(videoId = "v1", title = "Song", artistId = 99)) } }
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("FOREIGN KEY"))
+    }
+
+    @Test
+    fun sameYouTubeSongCannotBeAddedTwice() = runBlocking {
+        val artist = db.musicDao().insert(Artist(name = "Artist"))
+        db.musicDao().insert(Track(videoId = "v1", title = "Song", artistId = artist))
+
+        val result = runCatching { db.musicDao().insert(Track(videoId = "v1", title = "Song again", artistId = artist)) }
+
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("UNIQUE"))
     }
 }

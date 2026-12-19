@@ -5,10 +5,12 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
-@Entity(tableName = "artists", indices = [Index("name")])
+@Entity(tableName = "artists", indices = [Index("name"), Index("channelId", unique = true)])
 data class Artist(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    /** YouTube Music channel ID; null when YouTube Music gives only a name. */
+    val channelId: String? = null,
 )
 
 @Entity(
@@ -16,13 +18,15 @@ data class Artist(
     foreignKeys = [
         ForeignKey(entity = Artist::class, parentColumns = ["id"], childColumns = ["artistId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("artistId")],
+    indices = [Index("artistId"), Index("browseId", unique = true)],
 )
 data class Album(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val artistId: Long,
     val year: Int? = null,
+    /** YouTube Music album ID. */
+    val browseId: String? = null,
 )
 
 @Entity(
@@ -31,10 +35,12 @@ data class Album(
         ForeignKey(entity = Artist::class, parentColumns = ["id"], childColumns = ["artistId"], onDelete = ForeignKey.CASCADE),
         ForeignKey(entity = Album::class, parentColumns = ["id"], childColumns = ["albumId"], onDelete = ForeignKey.SET_NULL),
     ],
-    indices = [Index("artistId"), Index("albumId")],
+    indices = [Index("artistId"), Index("albumId"), Index("videoId", unique = true)],
 )
 data class Track(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** YouTube Music song ID. Every track has one: the library holds no local files. */
+    val videoId: String,
     val title: String,
     val artistId: Long,
     /** Null for a track that belongs to no album. */
