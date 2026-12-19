@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Musicore</string>
+    <string name="hello">Hello from Musicore</string>
+    <color name="ic_launcher_background">#4A3F8C</color>
+</resources>
