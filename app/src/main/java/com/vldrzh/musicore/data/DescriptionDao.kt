@@ -36,7 +36,10 @@ private const val RELATED = 6
 
 @Dao
 interface DescriptionDao : DescriptionStore {
-    @Query("SELECT id, name FROM playlists WHERE description IS NULL OR description = '' ORDER BY name COLLATE NOCASE")
+    @Query(
+        """SELECT p.id, p.name FROM playlists p WHERE (p.description IS NULL OR p.description = '')
+        AND EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlistId = p.id) ORDER BY p.name COLLATE NOCASE""",
+    )
     suspend fun playlistsWithout(): List<NamedId>
 
     @Query(
