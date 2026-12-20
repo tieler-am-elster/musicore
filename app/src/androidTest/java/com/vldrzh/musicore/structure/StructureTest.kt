@@ -128,8 +128,9 @@ class StructureTest {
                 collection(
                     "Focus",
                     category("Steady", scales(Triple("variation", 1.0, 2.0), Triple("density", 4.0, 5.0))),
-                    category("Calm", moods = """["calm","dreamy","made up"]"""),
+                    category("Calm", scales(Triple("energy", 1.0, 3.5)), moods = """["calm","dreamy","made up"]"""),
                     category("Nothing at all"),
+                    category("Only a genre", genres = """["doom metal"]"""),
                 ),
                 collection("Run", category("Fast", scales(Triple("energy", 4.5, 5.0)))),
             ),
@@ -137,7 +138,7 @@ class StructureTest {
 
         val proposed = proposer(model).propose()
 
-        // "Nothing at all" has no condition, so it is dropped before anything is matched.
+        // "Nothing at all" and "Only a genre" have no score range, so they are dropped before anything is matched.
         val focus = proposed.proposal.collections.first { it.name == "Focus" }
         assertEquals(listOf("Steady", "Calm"), focus.categories.map { it.name })
         assertEquals(listOf("Flat"), focus.categories[0].entries.map { it.target.label })
@@ -179,7 +180,7 @@ class StructureTest {
                 "Focus",
                 category("Loud ones", scales(Triple("energy", 4.0, 5.0))),
                 category("Steady", scales(Triple("variation", 1.0, 2.0))),
-                category("Anything calm", moods = """["calm"]"""),
+                category("Anything calm", scales(Triple("energy", 1.0, 5.0)), moods = """["calm"]"""),
             ),
         )
         val (model, calls) = model(tiny) { prompts += it }
@@ -200,6 +201,65 @@ class StructureTest {
     fun asksForAnAmbientCategoryForQuietWork() {
         assertTrue(StructureProposer.SYSTEM.contains("quiet and sparse, which is ambient"))
         assertTrue(StructureProposer.SYSTEM.contains("at least 4 items"))
+    }
+
+    @Test
+    fun aGenreOnlyCountsWhenEnoughOfTheItemsSongsHaveIt() = runBlocking {
+        val artist = db.musicDao().insert(Artist(name = "Mostly doom"))
+        val album = db.musicDao().insert(Album(title = "Record", artistId = artist, browseId = "r"))
+        songs(artist, album, "doom", 5, energy = 2, variation = 2, density = 4, mood = "calm", genre = "doom metal")
+        songs(artist, album, "amb", 1, energy = 2, variation = 2, density = 4, mood = "dreamy", genre = "ambient")
+
+        val target = StructureBuilder(db.structureDao()).load().targets.single()
+
+        assertEquals(listOf("doom metal"), target.genres)
+        assertEquals(listOf("calm"), target.moods)
+    }
+
+    @Test
+    fun asksAgainWhenACategoryTakesMoreThanAThirdOfTheItems() = runBlocking {
+        repeat(6) { artist("Band $it", energy = 3, variation = 2, density = 4) }
+        val prompts = mutableListOf<String>()
+        val huge = answer(collection("Focus", category("Everything", scales(Triple("energy", 1.0, 5.0)))))
+        val (model, calls) = model(huge) { prompts += it }
+
+        proposer(model).propose()
+
+        assertEquals(2, calls())
+        assertTrue(prompts[1].contains("Focus / Everything") && prompts[1].contains("TOO MANY"))
+        assertTrue(prompts[1].contains("Keep a score range in every category"))
+    }
+
+    @Test
+    fun listsTheTypicalMembersOfACategoryFirst() = runBlocking {
+        artist("A last", energy = 2, variation = 2, density = 4)
+        artist("Z first", energy = 2, variation = 1, density = 4)
+        val (model, _) = model(answer(collection("Focus", category("Steady", scales(Triple("variation", 1.0, 2.0))))))
+
+        val entries = proposer(model).propose().proposal.collections.single().categories.single().entries
+
+        // Both fit the rule, but "Z first" sits well inside it and "A last" on its edge.
+        assertEquals(listOf("Z first", "A last"), entries.map { it.target.label })
+    }
+
+    @Test
+    fun aCategoryThatRepeatsAnotherCollectionIsAskedAboutAndThenLeftOut() = runBlocking {
+        repeat(5) { artist("Flat $it", energy = 2, variation = 1, density = 5) }
+        repeat(5) { artist("Loud $it", energy = 5, variation = 4, density = 3) }
+        val prompts = mutableListOf<String>()
+        val twice = answer(
+            collection("Work", category("Steady", scales(Triple("variation", 1.0, 2.0)))),
+            collection("Rest", category("Even", scales(Triple("variation", 1.0, 2.5))), category("Loud", scales(Triple("energy", 4.0, 5.0)))),
+        )
+        val (model, calls) = model(twice) { prompts += it }
+
+        val proposed = proposer(model).propose()
+
+        assertEquals(2, calls())
+        assertTrue(prompts[1].contains("Rest / Even holds almost the same items as Work / Steady") && prompts[1].contains("DUPLICATE"))
+        assertEquals(listOf("Work", "Rest"), proposed.proposal.collections.map { it.name })
+        assertEquals(listOf("Loud"), proposed.proposal.collections[1].categories.map { it.name })
+        assertTrue(proposed.proposal.notes.single().contains("Rest / Even"))
     }
 
     @Test

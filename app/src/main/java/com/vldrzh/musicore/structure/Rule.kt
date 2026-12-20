@@ -53,6 +53,20 @@ data class Rule(
             (anyGenres.isEmpty() || target.genres.any { it in anyGenres }) &&
             (anyMoods.isEmpty() || target.moods.any { it in anyMoods })
 
+    /**
+     * How far inside its ranges the target sits, in score points, counting only real limits (a range that
+     * reaches 1 or 5 has no limit on that side). The typical members have the biggest fit.
+     */
+    fun fit(target: Target): Double {
+        var fit = Double.MAX_VALUE
+        for ((scale, range) in ranges) {
+            val value = target.scales[scale]
+            if (range.start > MIN_SCORE) fit = minOf(fit, value - range.start)
+            if (range.endInclusive < MAX_SCORE) fit = minOf(fit, range.endInclusive - value)
+        }
+        return if (fit == Double.MAX_VALUE) 0.0 else fit
+    }
+
     fun describe(): String {
         val parts = ranges.map { (scale, range) ->
             val low = range.start

@@ -82,7 +82,12 @@ class StructureBuilder(private val dao: StructureDao) {
     }
 
     private fun target(kind: Target.Kind, row: ScaleRow, tags: List<TagCount>): Target {
-        fun top(tagKind: String) = tags.filter { it.kind == tagKind }.sortedByDescending { it.songs }.take(TOP_TAGS).map { it.name }
+        fun top(tagKind: String, minShare: Double): List<String> {
+            val ranked = tags.filter { it.kind == tagKind }.sortedByDescending { it.songs }
+            val enough = ranked.filter { it.songs >= minShare * row.songs }.take(TOP_TAGS)
+            // An item always keeps its main tag, even when its songs are spread over many.
+            return (enough.ifEmpty { ranked.take(1) }).map { it.name }
+        }
         return Target(
             kind = kind,
             id = row.id,
@@ -90,8 +95,8 @@ class StructureBuilder(private val dao: StructureDao) {
             artist = row.parentName,
             songs = row.songs,
             scales = Scales(row.energy, row.tempo, row.complexity, row.variation, row.density),
-            genres = top(TagKind.GENRE),
-            moods = top(TagKind.MOOD),
+            genres = top(TagKind.GENRE, GENRE_SHARE),
+            moods = top(TagKind.MOOD, MOOD_SHARE),
         )
     }
 
@@ -104,5 +109,9 @@ class StructureBuilder(private val dao: StructureDao) {
         /** An artist is split into albums when two of its albums differ by this much on some score. */
         const val SPLIT_SPREAD = 1.0
         private const val TOP_TAGS = 3
+
+        /** A genre counts for an item when at least this share of its songs have it. Moods are spread thinner. */
+        const val GENRE_SHARE = 0.4
+        const val MOOD_SHARE = 0.3
     }
 }
