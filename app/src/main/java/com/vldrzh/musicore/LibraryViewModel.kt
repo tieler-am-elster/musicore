@@ -82,7 +82,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      * [com.vldrzh.musicore.manage.LibraryEdits]) and it is written all or nothing. [done] gets a function that takes
      * the edit back; [failed] gets what to tell the user if the edit, or its undo, can't be made.
      */
-    fun edit(plan: (Library) -> ChangeSet, failed: (String) -> Unit, done: (undo: () -> Unit) -> Unit) = run(failed, done) { manager.edit(plan) }
+    fun edit(
+        plan: (Library) -> ChangeSet,
+        failed: (String) -> Unit,
+        /** Genres or moods (kind, name) that this edit deletes, renames or merges away, which the AI then doesn't write again. */
+        retired: List<Pair<String, String>> = emptyList(),
+        done: (undo: () -> Unit) -> Unit,
+    ) = run(failed, done) { manager.edit(retired, plan) }
 
     /** Like [deleteCollections], but for any failure it calls [failed]. */
     fun deleteCollectionsEdit(ids: List<Long>, failed: (String) -> Unit, done: (undo: () -> Unit) -> Unit) = run(failed, done) { manager.deleteCollections(ids) }

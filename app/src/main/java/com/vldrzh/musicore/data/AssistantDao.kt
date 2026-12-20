@@ -20,7 +20,7 @@ private const val OWN_PLAYLIST = "musicore:"
 @Dao
 interface AssistantDao {
     @Transaction
-    suspend fun library(): Library = Library(tracks(), artists(), albums(), playlists(), playlistTracks(), tags(), profiles())
+    suspend fun library(): Library = Library(tracks(), artists(), albums(), playlists(), playlistTracks(), tags(), profiles(), blockedTags().map { it.kind to it.name }.toSet())
 
     /**
      * Writes [changes], all or nothing, and returns what was really done, which is what an undo has to take
@@ -150,6 +150,18 @@ interface AssistantDao {
 
     @Insert
     suspend fun insert(track: Track): Long
+
+    @Query("SELECT * FROM blocked_tags")
+    suspend fun blockedTags(): List<BlockedTag>
+
+    @Query("INSERT OR IGNORE INTO blocked_tags(kind, name) VALUES(:kind, :name)")
+    suspend fun block(kind: String, name: String)
+
+    @Query("DELETE FROM blocked_tags WHERE kind = :kind AND name = :name")
+    suspend fun unblock(kind: String, name: String)
+
+    @Query("UPDATE playlists SET locked = :locked WHERE id IN (:ids)")
+    suspend fun setLocked(ids: List<Long>, locked: Boolean)
 
     @Query("SELECT id FROM tracks")
     suspend fun trackIds(): List<Long>

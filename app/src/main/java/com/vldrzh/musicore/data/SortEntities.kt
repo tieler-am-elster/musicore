@@ -23,6 +23,10 @@ data class Tag(
     val name: String,
 )
 
+/** A genre or mood that the user deleted, renamed or merged away. The AI doesn't write it again. */
+@Entity(tableName = "blocked_tags", primaryKeys = ["kind", "name"])
+data class BlockedTag(val kind: String, val name: String)
+
 @Entity(
     tableName = "track_tags",
     primaryKeys = ["trackId", "tagId"],

@@ -50,8 +50,12 @@ class Library(
     playlistTracks: List<PlaylistTrack>,
     tags: List<TagRow>,
     profiles: List<TrackProfile>,
+    /** Genres and moods (kind, name) that the user deleted, which the AI must not write again. */
+    val blockedTags: Set<Pair<String, String>> = emptySet(),
 ) {
     val songs: Map<Long, Track> = tracks.associateBy { it.id }
+    /** Collections the user edited by hand. */
+    val lockedCollections: Set<Long> = playlists.filter { it.locked }.map { it.id }.toSet()
     val artists: Map<Long, Artist> = artists.associateBy { it.id }
     val albums: Map<Long, Album> = albums.associateBy { it.id }
     val profiles: Map<Long, TrackProfile> = profiles.associateBy { it.trackId }

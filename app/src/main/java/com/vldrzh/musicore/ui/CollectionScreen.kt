@@ -110,8 +110,8 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     val isTag = route.place == Place.MOOD || route.place == Place.GENRE
     val tagKind = if (route.place == Place.MOOD) TagKind.MOOD else TagKind.GENRE
     val failed = { message: String -> actions.notify(message, null) }
-    fun edit(message: String, plan: (com.vldrzh.musicore.assistant.Library) -> com.vldrzh.musicore.assistant.ChangeSet) =
-        library.edit(plan, failed) { undo -> actions.notify(message, undo) }
+    fun edit(message: String, retired: List<Pair<String, String>> = emptyList(), plan: (com.vldrzh.musicore.assistant.Library) -> com.vldrzh.musicore.assistant.ChangeSet) =
+        library.edit(plan, failed, retired) { undo -> actions.notify(message, undo) }
     val allCollections by library.playlists.collectAsState()
     val allMoods by library.moods.collectAsState()
     val allGenres by library.genres.collectAsState()
@@ -260,11 +260,11 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
             ) { text ->
                 dialog = null
                 val message = resources.getString(R.string.renamed_to, text.trim().let { if (inPlaylist) it else it.lowercase() })
-                if (inPlaylist) edit(message) { LibraryEdits.renameCollection(it, route.id, text) } else edit(message) { LibraryEdits.renameTag(it, tagKind, name, text) }
+                if (inPlaylist) edit(message) { LibraryEdits.renameCollection(it, route.id, text) } else edit(message, listOf(tagKind to name)) { LibraryEdits.renameTag(it, tagKind, name, text) }
             }
             "merge" -> MergeDialog(name, (if (tagKind == TagKind.MOOD) allMoods else allGenres).orEmpty(), { dialog = null }) { text ->
                 dialog = null
-                edit(resources.getString(R.string.merged_into, text.trim().lowercase())) { LibraryEdits.mergeTags(it, tagKind, listOf(name), text) }
+                edit(resources.getString(R.string.merged_into, text.trim().lowercase()), listOf(tagKind to name)) { LibraryEdits.mergeTags(it, tagKind, listOf(name), text) }
             }
             "delete_tag" -> ConfirmDialog(
                 stringResource(if (tagKind == TagKind.MOOD) R.string.delete_mood else R.string.delete_genre) + ": " + name,
@@ -273,7 +273,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                 { dialog = null },
             ) {
                 dialog = null
-                edit(resources.getString(R.string.tag_deleted, name)) { LibraryEdits.deleteTag(it, tagKind, name) }
+                edit(resources.getString(R.string.tag_deleted, name), listOf(tagKind to name)) { LibraryEdits.deleteTag(it, tagKind, name) }
             }
             "pick" -> CollectionPickerDialog(
                 allCollections.orEmpty(),
