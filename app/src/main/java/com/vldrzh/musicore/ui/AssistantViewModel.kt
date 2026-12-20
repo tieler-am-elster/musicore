@@ -21,9 +21,11 @@ import com.vldrzh.musicore.assistant.Reply
 import com.vldrzh.musicore.data.Chat
 import com.vldrzh.musicore.data.ChatStore
 import com.vldrzh.musicore.data.Chats
+import com.vldrzh.musicore.data.Suggestion
 import com.vldrzh.musicore.sorting.ModelException
 import com.vldrzh.musicore.sorting.SortPrompt
 import com.vldrzh.musicore.sorting.SortSettings
+import com.vldrzh.musicore.youtube.YouTubeMusic
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -126,6 +128,26 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun stop(id: Long) {
         jobs[id]?.cancel()
+    }
+
+    /** Music whose picture was asked for, so that what YouTube Music doesn't have isn't asked for again and again. */
+    private val asked = HashSet<Suggestion.Outside>()
+
+    /** Looks up the covers of music from outside the library, which the model knows only by name, and keeps them with the chat. */
+    fun findPictures(id: Long) {
+        for ((at, reply) in state.all.find { it.id == id }?.replies.orEmpty()) {
+            for (wanted in reply.blocks.flatMap { it.suggestions }.filterIsInstance<Suggestion.Outside>()) {
+                if (wanted.picture != null || !asked.add(wanted)) continue
+                viewModelScope.launch {
+                    try {
+                        val found = wanted.copy(picture = YouTubeMusic.picture(wanted) ?: return@launch)
+                        setReply(id, at) { it.copy(blocks = it.blocks.map { block -> block.replace(wanted, found) }) }
+                    } catch (_: IOException) {
+                        asked -= wanted // Without a connection the letters stay, until the chat is opened again.
+                    }
+                }
+            }
+        }
     }
 
     /** Applies the changes proposed in answer [at]. Calls [failed] when the library has changed too much for that. */

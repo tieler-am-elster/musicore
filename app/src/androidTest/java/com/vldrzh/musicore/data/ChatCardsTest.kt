@@ -22,7 +22,7 @@ class ChatCardsTest {
             ReplyBlock.One(Suggestion.Song("BSTsnWoslP4", "Bare", "Queen")),
             ReplyBlock.Carousel(
                 listOf(
-                    Suggestion.Outside(Suggestion.Kind.ALBUM, "Cult of Luna", "Salvation", 2004, "Slow and heavy."),
+                    Suggestion.Outside(Suggestion.Kind.ALBUM, "Cult of Luna", "Salvation", 2004, "Slow and heavy.", "https://yt3.googleusercontent.com/abc=w544-h544"),
                     Suggestion.Outside(Suggestion.Kind.ARTIST, "Cult of Luna"),
                 ),
             ),
@@ -41,6 +41,7 @@ class ChatCardsTest {
             {"type":"artist","name":"C","channelId":"nonsense"},
             {"type":"outside","kind":"song","artist":"No title"},
             {"type":"outside","kind":"artist","artist":"A","title":"An artist has none"},
+            {"type":"outside","kind":"artist","artist":"D","picture":"https://example.com/a.jpg"},
             {"type":"outside","kind":"film","artist":"A","title":"B"},
             {"type":"carousel","items":[{"type":"text","text":"not a suggestion"}]},
             {"type":"carousel","items":[{"type":"song","videoId":"BSTsnWoslP4","title":"T","artist":"A","durationMs":0}, 5]},
@@ -51,6 +52,7 @@ class ChatCardsTest {
                 ReplyBlock.Text("Kept"),
                 ReplyBlock.One(Suggestion.Album("A", "B")),
                 ReplyBlock.One(Suggestion.Artist("C")),
+                ReplyBlock.One(Suggestion.Outside(Suggestion.Kind.ARTIST, "D")),
                 ReplyBlock.Carousel(listOf(Suggestion.Song("BSTsnWoslP4", "T", "A"))),
             ),
             ReplyBlock.parse(reply),

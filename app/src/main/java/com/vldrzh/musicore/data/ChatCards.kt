@@ -1,5 +1,6 @@
 package com.vldrzh.musicore.data
 
+import com.vldrzh.musicore.youtube.Pictures
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -43,7 +44,8 @@ sealed interface Suggestion {
 
     /**
      * Music that isn't in the library, known only by name. The model may be wrong about it, so it has no
-     * ID or cover, and its card opens a search. [title] is null for an artist.
+     * ID, and its card opens a search. [title] is null for an artist. [picture] is the address of its
+     * cover, once YouTube Music was asked for it.
      */
     data class Outside(
         val kind: Kind,
@@ -51,6 +53,7 @@ sealed interface Suggestion {
         val title: String? = null,
         val year: Int? = null,
         override val reason: String? = null,
+        val picture: String? = null,
     ) : Suggestion {
         override val coverId: String? get() = null
     }
@@ -60,6 +63,19 @@ sealed interface Suggestion {
 
 /** One part of an assistant reply, in the order it is shown. */
 sealed interface ReplyBlock {
+    val suggestions: List<Suggestion>
+        get() = when (this) {
+            is Text -> emptyList()
+            is One -> listOf(suggestion)
+            is Carousel -> items
+        }
+
+    fun replace(old: Suggestion, new: Suggestion): ReplyBlock = when (this) {
+        is Text -> this
+        is One -> if (suggestion == old) One(new) else this
+        is Carousel -> Carousel(items.map { if (it == old) new else it })
+    }
+
     data class Text(val text: String, val source: String? = null) : ReplyBlock
 
     /** A single suggestion, in a card of its own. */
@@ -102,7 +118,7 @@ sealed interface ReplyBlock {
             is Suggestion.Artist -> JSONObject().put("type", "artist").put("name", name)
                 .putOpt("coverId", coverId).putOpt("channelId", channelId).putOpt("reason", reason)
             is Suggestion.Outside -> JSONObject().put("type", "outside").put("kind", kind.name.lowercase()).put("artist", artist)
-                .putOpt("title", title).putOpt("year", year).putOpt("reason", reason)
+                .putOpt("title", title).putOpt("year", year).putOpt("reason", reason).putOpt("picture", picture)
         }
 
         private fun JSONObject.block(): ReplyBlock? = when (optString("type")) {
@@ -137,7 +153,7 @@ sealed interface ReplyBlock {
                 if (kind == null || artist == null || (title == null) != (kind == Suggestion.Kind.ARTIST)) {
                     null
                 } else {
-                    Suggestion.Outside(kind, artist, title, number("year")?.toInt(), text("reason"))
+                    Suggestion.Outside(kind, artist, title, number("year")?.toInt(), text("reason"), text("picture")?.takeIf(Pictures::isAddress))
                 }
             }
             else -> null

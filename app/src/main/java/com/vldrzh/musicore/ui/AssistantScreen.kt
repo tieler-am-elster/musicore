@@ -160,6 +160,7 @@ private fun Conversation(chat: Chat, assistant: AssistantViewModel, cards: CardC
     // Goes to the newest message when one is sent or answered, but leaves a chat that was just opened where it is.
     val progress = chat.messages.size + chat.replies.size
     var seen by rememberSaveable { mutableIntStateOf(progress) }
+    LaunchedEffect(progress) { assistant.findPictures(chat.id) }
     LaunchedEffect(progress) {
         if (progress > seen) list.animateScrollToItem(newest)
         seen = progress

@@ -229,6 +229,13 @@ fun BoxScope.Cover(videoId: String, large: Boolean = false) {
     )
 }
 
+/** A picture from the web, over whatever stands in for it like a [Cover]. */
+@Composable
+fun BoxScope.Picture(address: String) {
+    val covers = (LocalContext.current.applicationContext as MusicoreApplication).covers
+    AsyncImage(address, contentDescription = null, imageLoader = covers.tiles, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+}
+
 /** The 56 dp cover in song rows. */
 @Composable
 fun SmallCover(seed: Int, name: String, videoId: String) {

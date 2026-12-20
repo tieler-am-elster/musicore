@@ -1,5 +1,6 @@
 package com.vldrzh.musicore.youtube
 
+import com.vldrzh.musicore.data.Suggestion
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,10 +27,14 @@ data class FoundSong(
  * isn't a public one and can change, so a missing detail is left out instead of failing the search.
  */
 object YouTubeMusic {
+    private const val ROW = "musicResponsiveListItemRenderer"
     private const val BASE = "https://music.youtube.com/youtubei/v1"
 
     /** Limits a search to songs, leaving out videos, albums and artists. */
     private const val SONGS_ONLY = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+
+    private const val ALBUMS_ONLY = "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D"
+    private const val ARTISTS_ONLY = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D"
 
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     private val LINK_ID = Regex("""(?:youtube\.com/(?:watch\?(?:\S*&)?v=|shorts/|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])""")
@@ -41,6 +46,17 @@ object YouTubeMusic {
 
     suspend fun search(query: String): List<FoundSong> =
         parseSearch(request("search", JSONObject().put("query", query).put("params", SONGS_ONLY)))
+
+    /** The address of the cover, or of an artist's photo; null when YouTube Music doesn't have this music. */
+    suspend fun picture(wanted: Suggestion.Outside): String? {
+        val filter = when (wanted.kind) {
+            Suggestion.Kind.SONG -> SONGS_ONLY
+            Suggestion.Kind.ALBUM -> ALBUMS_ONLY
+            Suggestion.Kind.ARTIST -> ARTISTS_ONLY
+        }
+        val query = listOfNotNull(wanted.artist, wanted.title).joinToString(" ")
+        return Pictures.pick(wanted, parsePictures(request("search", JSONObject().put("query", query).put("params", filter))))
+    }
 
     /** The song with this ID, or null when YouTube Music doesn't have it. */
     suspend fun song(videoId: String): FoundSong? {
@@ -67,12 +83,22 @@ object YouTubeMusic {
         }
     }
 
-    fun parseSearch(text: String): List<FoundSong> = all(text, "musicResponsiveListItemRenderer").mapNotNull { item ->
-        val columns = item.optJSONArray("flexColumns") ?: return@mapNotNull null
-        fun runs(index: Int) =
-            columns.optJSONObject(index)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")?.optJSONObject("text").runs()
-        song(item.optJSONObject("playlistItemData")?.optString("videoId"), runs(0), runs(1))
+    fun parseSearch(text: String): List<FoundSong> = all(text, ROW).mapNotNull { item ->
+        song(item.optJSONObject("playlistItemData")?.optString("videoId"), item.column(0), item.column(1))
     }.distinctBy { it.videoId }
+
+    fun parsePictures(text: String): List<FoundPicture> = all(text, ROW).mapNotNull { item ->
+        val pictures = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+        // The largest comes last.
+        val address = pictures?.optJSONObject(pictures.length() - 1)?.optString("url")?.let(Pictures::large)
+        val title = item.column(0).joinToString("") { it.text }.trim()
+        if (title.isEmpty() || address == null || !Pictures.isAddress(address)) return@mapNotNull null
+        FoundPicture(title, item.column(1).map { it.text.trim() }, address)
+    }
+
+    /** The texts in one column of a search result: the title, then the details. */
+    private fun JSONObject.column(index: Int): List<Run> =
+        optJSONArray("flexColumns")?.optJSONObject(index)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")?.optJSONObject("text").runs()
 
     fun parseSong(text: String, videoId: String): FoundSong? =
         all(text, "playlistPanelVideoRenderer").firstOrNull { it.optString("videoId") == videoId }?.let { item ->

@@ -49,6 +49,15 @@ class YouTubeMusicTest {
     }
 
     @Test
+    fun readsCovers() {
+        val columns = """"flexColumns":[${column(run("Panopticon"))},${column(run("Album"), run(" • "), run("ISIS", "UC1"), run(" • "), run("2004"))}]"""
+        fun row(address: String) = """{"musicResponsiveListItemRenderer":{$columns,"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[
+            {"url":"https://yt3.googleusercontent.com/small=w60-h60"},{"url":"$address"}]}}}}}"""
+        val found = YouTubeMusic.parsePictures(answer(row("https://yt3.googleusercontent.com/a=w120-h120-l90-rj"), row("https://example.com/a"), item("BSTsnWoslP4", column(run("No picture")))))
+        assertEquals(listOf(FoundPicture("Panopticon", listOf("Album", "•", "ISIS", "•", "2004"), "https://yt3.googleusercontent.com/a=w544-h544-l90-rj")), found)
+    }
+
+    @Test
     fun skipsWhatIsNotASong() {
         val songs = YouTubeMusic.parseSearch(
             answer(

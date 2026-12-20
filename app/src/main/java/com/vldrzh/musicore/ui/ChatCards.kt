@@ -185,6 +185,7 @@ private fun SuggestionCover(suggestion: Suggestion, modifier: Modifier, shape: S
             color = colors.ink, fontSize = initialsSize, lineHeight = initialsSize * 1.25f, fontWeight = FontWeight.Bold,
         )
         suggestion.coverId?.let { Cover(it, large = true) }
+        if (suggestion is Suggestion.Outside) suggestion.picture?.let { Picture(it) }
         if (suggestion is Suggestion.Song && suggestion.durationMs != null) {
             // Like the chip on a YouTube thumbnail: the same white on dark in both themes, whatever the picture.
             Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp), RoundedCornerShape(6.dp), Color.Black.copy(alpha = .75f), Color.White) {
