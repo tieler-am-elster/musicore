@@ -7,6 +7,10 @@ import com.vldrzh.musicore.assistant.ChangeSet
 import com.vldrzh.musicore.assistant.CollectionChange
 import com.vldrzh.musicore.assistant.CollectionState
 import com.vldrzh.musicore.assistant.LibraryChangedException
+import com.vldrzh.musicore.assistant.Scale
+import com.vldrzh.musicore.assistant.ScoreChange
+import com.vldrzh.musicore.assistant.SongChange
+import com.vldrzh.musicore.youtube.FoundSong
 import com.vldrzh.musicore.assistant.TagRow
 import com.vldrzh.musicore.metrolist.MetrolistLibrary
 import kotlinx.coroutines.runBlocking
@@ -115,5 +119,33 @@ class AssistantDaoTest {
         val again = dao.apply(ChangeSet(addedTags = listOf(tag)))
         assertTrue(again.isEmpty)
         assertEquals(listOf(tag), dao.tags())
+    }
+
+    @Test
+    fun deletesACollectionScoresAndSongsAndTakesThemBack() = runBlocking {
+        val sorted = TrackProfile(songs[0], 3, 3, 3, 3, 3, "", true, Origin.AI)
+        dao.replace(sorted)
+        val airbag = FoundSong("ok1", "Airbag", "Radiohead", "UC9", "OK Computer", "MPRE9", 1997, 1000, 1)
+        val changes = ChangeSet(
+            collections = listOf(CollectionChange(writing, before, null)),
+            scores = listOf(ScoreChange(songs[0], Scale.ENERGY, 3, 1)),
+            songs = listOf(SongChange(airbag, null, true)),
+        )
+        val done = dao.apply(changes)
+        assertTrue(dao.playlists().isEmpty())
+        assertEquals(1, dao.profile(songs[0])!!.energy)
+        val added = done.songs.single().trackId!!
+        assertEquals("ok1", dao.tracks().single { it.id == added }.videoId)
+        assertEquals(songs.size + 1, dao.tracks().size)
+
+        dao.apply(done.inverse())
+        assertEquals(3, dao.profile(songs[0])!!.energy)
+        assertEquals(songs.size, dao.tracks().size)
+        assertEquals(before, dao.playlists().single().let { dao.collection(it.id) })
+
+        // A score that changed in between is left alone.
+        dao.replace(sorted.copy(energy = 5))
+        assertTrue(dao.apply(changes.copy(collections = emptyList(), songs = emptyList())).scores.isEmpty())
+        assertEquals(5, dao.profile(songs[0])!!.energy)
     }
 }

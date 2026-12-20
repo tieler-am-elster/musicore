@@ -361,7 +361,9 @@
 
     <string name="changing_library">Changing your library</string>
     <string name="always_previewed">Always previewed</string>
-    <string name="always_previewed_note">The assistant shows every change first. Nothing happens until you apply it, and you can undo it afterwards.</string>
+    <string name="always_previewed_note">The assistant shows every change first. Nothing happens until you apply it, and you can undo it afterwards. The one exception is adding music you asked for, if you turn that on below.</string>
+    <string name="add_music_directly">Add music I ask for right away</string>
+    <string name="add_music_directly_note">Songs and albums you ask the assistant to add go into your library without tapping Apply. You can undo them. Other changes still wait for you.</string>
     <string name="lock_edits">Keep my edits locked</string>
     <string name="lock_edits_note">The AI never overwrites tags you set by hand</string>
     <string name="finding_music">Finding music</string>

@@ -2,6 +2,7 @@ package com.vldrzh.musicore.data
 
 import androidx.room3.Dao
 import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import com.vldrzh.musicore.assistant.ChangeSet
@@ -9,6 +10,7 @@ import com.vldrzh.musicore.assistant.CollectionState
 import com.vldrzh.musicore.assistant.Library
 import com.vldrzh.musicore.assistant.LibraryChangedException
 import com.vldrzh.musicore.assistant.TagRow
+import com.vldrzh.musicore.youtube.FoundSong
 import java.util.UUID
 
 /** Starts the ID of collections made in Musicore, so that an import never takes one for Metrolist's. */
@@ -56,7 +58,38 @@ interface AssistantDao {
         }
         val saved = changes.saved.filter { setLiked(it, true) > 0 }
         val unsaved = changes.unsaved.filter { setLiked(it, false) > 0 }
-        return ChangeSet(collections, added, removed, saved, unsaved)
+        val scores = changes.scores.filter { change ->
+            // Only where the song still has the score the change was worked out from.
+            val profile = profile(change.trackId)
+            val current = profile?.let(change.scale.of)
+            if (profile != null && current == change.before) {
+                replace(change.scale.set(profile, change.after))
+                true
+            } else {
+                false
+            }
+        }
+        val songChanges = changes.songs.mapNotNull { change ->
+            if (change.added) {
+                add(change.song, emptyList(), emptyList(), liked = false)?.let { change.copy(trackId = it) }
+            } else {
+                val id = change.trackId ?: trackIdOf(change.song.videoId)
+                if (id != null && removeTrack(id) > 0) change.copy(trackId = id) else null
+            }
+        }
+        return ChangeSet(collections, added, removed, saved, unsaved, scores, songChanges)
+    }
+
+    /** Adds a song as [AddDao.add] does, in the same transaction as the rest of a change. */
+    private suspend fun add(song: FoundSong, genres: List<String>, moods: List<String>, liked: Boolean): Long? {
+        if (trackIdOf(song.videoId) != null) return null
+        val artist = artistByChannel(song.channelId) ?: artistByName(song.artist, song.channelId == null)
+            ?: insert(Artist(name = song.artist, channelId = song.channelId))
+        val album = song.album?.let { title ->
+            song.albumId?.let { albumByBrowseId(it) } ?: albumByTitle(title, artist)
+                ?: insert(Album(title = title, artistId = artist, year = song.year, browseId = song.albumId))
+        }
+        return insert(Track(videoId = song.videoId, title = song.title, artistId = artist, albumId = album, trackNumber = song.trackNumber, durationMs = song.durationMs, liked = liked))
     }
 
     suspend fun collection(id: Long?): CollectionState? {
@@ -84,6 +117,39 @@ interface AssistantDao {
 
     @Query("SELECT * FROM track_profiles")
     suspend fun profiles(): List<TrackProfile>
+
+    @Query("SELECT * FROM track_profiles WHERE trackId = :id")
+    suspend fun profile(id: Long): TrackProfile?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replace(profile: TrackProfile)
+
+    @Query("SELECT id FROM tracks WHERE videoId = :videoId")
+    suspend fun trackIdOf(videoId: String): Long?
+
+    @Query("DELETE FROM tracks WHERE id = :id")
+    suspend fun removeTrack(id: Long): Int
+
+    @Query("SELECT id FROM artists WHERE channelId = :channelId")
+    suspend fun artistByChannel(channelId: String?): Long?
+
+    @Query("SELECT id FROM artists WHERE name = :name COLLATE NOCASE AND (channelId IS NULL OR :anyChannel) ORDER BY channelId IS NULL, id LIMIT 1")
+    suspend fun artistByName(name: String, anyChannel: Boolean): Long?
+
+    @Query("SELECT id FROM albums WHERE browseId = :browseId")
+    suspend fun albumByBrowseId(browseId: String): Long?
+
+    @Query("SELECT id FROM albums WHERE title = :title COLLATE NOCASE AND artistId = :artistId ORDER BY id LIMIT 1")
+    suspend fun albumByTitle(title: String, artistId: Long): Long?
+
+    @Insert
+    suspend fun insert(artist: Artist): Long
+
+    @Insert
+    suspend fun insert(album: Album): Long
+
+    @Insert
+    suspend fun insert(track: Track): Long
 
     @Query("SELECT id FROM tracks")
     suspend fun trackIds(): List<Long>

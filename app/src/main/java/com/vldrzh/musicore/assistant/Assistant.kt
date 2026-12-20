@@ -40,11 +40,13 @@ class Assistant(
     /** In US dollars. The model isn't called again once an answer has cost this much. */
     private val cap: Double,
     private val retryDelayMs: Long = 2_000,
+    /** Where music that isn't in the library is looked up for adding it. Without one the assistant can't add any. */
+    private val catalog: Catalog? = null,
 ) {
     /** [onStep] hears what the assistant searched for while it works. */
     suspend fun answer(history: List<Exchange>, request: String, onStep: (String) -> Unit = {}): Reply {
         val recent = history.takeLast(HISTORY)
-        val tools = Tools(library, moods, options, seen = recent.flatMap { it.reply.shown }.map { it.substringBefore(' ') })
+        val tools = Tools(library, moods, options, seen = recent.flatMap { it.reply.shown }.map { it.substringBefore(' ') }, request = request, catalog = catalog)
         val definitions = Prompt.tools(moods, options)
         val messages = mutableListOf(message("system", Prompt.system(library, moods, options)))
         recent.forEachIndexed { index, exchange -> messages += replay("earlier_$index", exchange) }

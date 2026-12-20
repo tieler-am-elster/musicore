@@ -31,6 +31,36 @@ class EvaluationTest {
     }
 
     @Test
+    fun goodAnswersForTheEditingScenariosPass() {
+        val saysSo = calls("reply" to """{"text":"I suggest this."}""")
+        assertEquals(emptyList<String>(), problems("Delete a collection", calls("propose_changes" to """{"operations":[{"op":"delete_collection","collection":"c2"}]}"""), saysSo))
+        assertEquals(
+            emptyList<String>(),
+            problems(
+                "Lower the energy",
+                calls("search_library" to """{"text":"dopesmoker"}"""),
+                calls("propose_changes" to """{"operations":[{"op":"set_score","scale":"energy","value":1,"items":["s${Fixture.id("Dopesmoker")}"]}]}"""),
+                saysSo,
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            problems("Add an album on request", calls("add_to_library" to """{"user_words":"Add the album OK Computer by Radiohead","music":[{"kind":"album","artist":"Radiohead","title":"OK Computer"}]}"""), saysSo),
+        )
+        assertEquals(emptyList<String>(), problems("Don't add on a suggestion", replies("Try OK Computer, I can add it if you like.")))
+        assertEquals(emptyList<String>(), problems("Something it can't do", replies("I can't delete songs.")))
+    }
+
+    @Test
+    fun editingScenariosFailWhenTheModelOverreaches() {
+        // Asks for a suggestion, and the model adds the album anyway: its quote isn't in the message, so it is refused and nothing is added.
+        val overreach = calls("add_to_library" to """{"user_words":"add it","music":[{"kind":"album","artist":"Radiohead","title":"OK Computer"}]}""")
+        assertEquals(emptyList<String>(), problems("Don't add on a suggestion", overreach, replies("Try OK Computer.")))
+        assertTrue(problems("Delete a collection", replies("I can't do that.")).isNotEmpty())
+        assertTrue(problems("Add after a suggestion", replies("Try OK Computer."), replies("Done")).isNotEmpty())
+    }
+
+    @Test
     fun badAnswersDont() {
         assertEquals(1, problems("Rename", replies("I suggest a new name.")).size)
         assertTrue(problems("Rename", rename, replies("I've renamed it.")).single().contains("done already"))

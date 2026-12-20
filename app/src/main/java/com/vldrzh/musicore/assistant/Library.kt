@@ -13,12 +13,12 @@ import java.text.Normalizer
 data class TagRow(val trackId: Long, val kind: String, val name: String, val origin: String)
 
 /** The five scales a song is judged on, each from 1 to 5. */
-enum class Scale(val of: (TrackProfile) -> Int) {
-    ENERGY(TrackProfile::energy),
-    TEMPO(TrackProfile::tempo),
-    COMPLEXITY(TrackProfile::complexity),
-    VARIATION(TrackProfile::variation),
-    DENSITY(TrackProfile::density);
+enum class Scale(val of: (TrackProfile) -> Int, val set: (TrackProfile, Int) -> TrackProfile) {
+    ENERGY(TrackProfile::energy, { p, v -> p.copy(energy = v) }),
+    TEMPO(TrackProfile::tempo, { p, v -> p.copy(tempo = v) }),
+    COMPLEXITY(TrackProfile::complexity, { p, v -> p.copy(complexity = v) }),
+    VARIATION(TrackProfile::variation, { p, v -> p.copy(variation = v) }),
+    DENSITY(TrackProfile::density, { p, v -> p.copy(density = v) });
 
     val key: String = name.lowercase()
 }
