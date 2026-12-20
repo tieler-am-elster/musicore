@@ -81,11 +81,15 @@ interface SortDao {
             )
             val tags = sort.genres.map { TagKind.GENRE to it } + sort.moods.map { TagKind.MOOD to it }
             for ((kind, name) in tags) {
+                if (isBlocked(kind, name) > 0) continue // The user deleted it.
                 insert(Tag(kind = kind, name = name))
                 insert(TrackTag(trackId, tagId(kind, name), Origin.AI))
             }
         }
     }
+
+    @Query("SELECT COUNT(*) FROM blocked_tags WHERE kind = :kind AND name = :name")
+    suspend fun isBlocked(kind: String, name: String): Int
 
     @Query("SELECT id FROM tags WHERE kind = :kind AND name = :name")
     suspend fun tagId(kind: String, name: String): Long

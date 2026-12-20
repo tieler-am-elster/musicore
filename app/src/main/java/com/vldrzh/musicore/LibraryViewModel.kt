@@ -10,11 +10,17 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.vldrzh.musicore.assistant.ChangeException
+import com.vldrzh.musicore.assistant.ChangeSet
+import com.vldrzh.musicore.assistant.Library
+import com.vldrzh.musicore.assistant.LibraryChangedException
 import com.vldrzh.musicore.data.ImportResult
 import com.vldrzh.musicore.data.LibraryGroup
 import com.vldrzh.musicore.data.LibrarySong
 import com.vldrzh.musicore.data.SongTag
 import com.vldrzh.musicore.data.TagKind
+import com.vldrzh.musicore.manage.Edit
+import com.vldrzh.musicore.manage.LibraryManager
 import com.vldrzh.musicore.metrolist.InvalidBackupException
 import com.vldrzh.musicore.ui.Place
 import com.vldrzh.musicore.metrolist.MetrolistBackupReader
@@ -40,6 +46,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val database = (application as MusicoreApplication).database
 
     private val dao = database.libraryDao()
+    private val manager = LibraryManager(database.assistantDao(), dao)
     private val prefs = application.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     // Null until the first read, so that screens don't flash their empty state.
@@ -67,6 +74,43 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val gone = dao.deletePlaylists(ids)
             done { viewModelScope.launch { dao.restorePlaylists(gone) } }
+        }
+    }
+
+    /**
+     * Makes an edit by hand: [plan] works out what to change from the library as it is (see
+     * [com.vldrzh.musicore.manage.LibraryEdits]) and it is written all or nothing. [done] gets a function that takes
+     * the edit back; [failed] gets what to tell the user if the edit, or its undo, can't be made.
+     */
+    fun edit(
+        plan: (Library) -> ChangeSet,
+        failed: (String) -> Unit,
+        /** Genres or moods (kind, name) that this edit deletes, renames or merges away, which the AI then doesn't write again. */
+        retired: List<Pair<String, String>> = emptyList(),
+        done: (undo: () -> Unit) -> Unit,
+    ) = run(failed, done) { manager.edit(retired, plan) }
+
+    /** Like [deleteCollections], but for any failure it calls [failed]. */
+    fun deleteCollectionsEdit(ids: List<Long>, failed: (String) -> Unit, done: (undo: () -> Unit) -> Unit) = run(failed, done) { manager.deleteCollections(ids) }
+
+    private fun run(failed: (String) -> Unit, done: (undo: () -> Unit) -> Unit, make: suspend () -> Edit) {
+        viewModelScope.launch {
+            try {
+                val edit = make()
+                done { viewModelScope.launch { attempt(failed) { edit.undo() } } }
+            } catch (e: ChangeException) {
+                failed(e.message.orEmpty())
+            } catch (_: LibraryChangedException) {
+                failed(getApplication<Application>().getString(R.string.edit_changed))
+            }
+        }
+    }
+
+    private suspend fun attempt(failed: (String) -> Unit, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (_: LibraryChangedException) {
+            failed(getApplication<Application>().getString(R.string.edit_changed))
         }
     }
 

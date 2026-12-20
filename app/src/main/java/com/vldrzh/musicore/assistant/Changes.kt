@@ -237,6 +237,9 @@ class Planner(private val library: Library, private val moods: List<String>, pri
 
     fun addTag(kind: String, name: String, songs: List<Long>) {
         val clean = tagName(kind, name)
+        if (lockEdits && kind to clean in library.blockedTags) {
+            throw ChangeException("The user deleted the $kind \"$clean\", so it stays gone. They can add it back by hand, or turn off \"Keep my edits locked\" in Settings.")
+        }
         val new = songs.distinct().filter { id -> tagsOf(id).none { it.kind == kind && it.name == clean } }
         if (new.isEmpty()) throw ChangeException("All of these songs already have the $kind \"$clean\".")
         // The user asks for it and confirms it, so it counts as theirs and a later AI sort leaves it alone.
@@ -279,8 +282,12 @@ class Planner(private val library: Library, private val moods: List<String>, pri
 
     private fun place(reference: String): Place {
         val ref = Ref.parse(reference)
-        val found = if (ref?.kind == Ref.COLLECTION) places.find { it.id == ref.id } else places.find { it.id == null && same(it.state.name, reference) }
-        return found ?: throw ChangeException("There is no collection \"$reference\". Use an ID such as c12, or the exact name of one you create earlier in the same list.")
+        val found = (if (ref?.kind == Ref.COLLECTION) places.find { it.id == ref.id } else places.find { it.id == null && same(it.state.name, reference) })
+            ?: throw ChangeException("There is no collection \"$reference\". Use an ID such as c12, or the exact name of one you create earlier in the same list.")
+        if (lockEdits && found.id in library.lockedCollections) {
+            throw ChangeException("\"${found.state.name}\" is locked, because the user edited it by hand. They can change it themselves, or turn off \"Keep my edits locked\" in Settings.")
+        }
+        return found
     }
 
     private fun present(place: Place, songs: List<Long>): List<Long> {

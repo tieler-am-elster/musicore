@@ -52,6 +52,9 @@ import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
+import com.vldrzh.musicore.data.TagKind
+import com.vldrzh.musicore.manage.LibraryEdits
+import com.vldrzh.musicore.sorting.SortPrompt
 
 /** The songs of a playlist, album, mood or genre, with the main artists as categories, or of an artist, with their albums. */
 @Composable
@@ -102,6 +105,19 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
 
     BackHandler(selected.isNotEmpty()) { selected = emptyList() }
 
+    // The user's own edits. Each can be taken back from the message.
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val isTag = route.place == Place.MOOD || route.place == Place.GENRE
+    val tagKind = if (route.place == Place.MOOD) TagKind.MOOD else TagKind.GENRE
+    val failed = { message: String -> actions.notify(message, null) }
+    fun edit(message: String, retired: List<Pair<String, String>> = emptyList(), plan: (com.vldrzh.musicore.assistant.Library) -> com.vldrzh.musicore.assistant.ChangeSet) =
+        library.edit(plan, failed, retired) { undo -> actions.notify(message, undo) }
+    val allCollections by library.playlists.collectAsState()
+    val allMoods by library.moods.collectAsState()
+    val allGenres by library.genres.collectAsState()
+    val ids = selected.toList()
+    val inPlaylist = route.place == Place.PLAYLIST
+
     Box(Modifier.fillMaxSize()) {
         Column {
             TopBar("", onBack = actions.navigator::back) {
@@ -125,10 +141,23 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                                 }
                             },
                         )
-                        if (route.place == Place.PLAYLIST) {
+                        if (inPlaylist || isTag) {
+                            DropdownMenuItem(
+                                { Text(stringResource(if (inPlaylist) R.string.rename_collection else if (tagKind == TagKind.MOOD) R.string.rename_mood else R.string.rename_genre)) },
+                                { menu = false; dialog = "rename" },
+                            )
+                        }
+                        if (isTag) {
+                            DropdownMenuItem({ Text(stringResource(R.string.merge_into)) }, { menu = false; dialog = "merge" })
+                            DropdownMenuItem(
+                                { Text(stringResource(if (tagKind == TagKind.MOOD) R.string.delete_mood else R.string.delete_genre)) },
+                                { menu = false; dialog = "delete_tag" },
+                            )
+                        }
+                        if (inPlaylist) {
                             DropdownMenuItem(
                                 { Text(stringResource(R.string.delete_collection)) },
-                                { menu = false; library.deleteCollections(listOf(route.id)) { undo -> actions.notify(deleted, undo) } },
+                                { menu = false; library.deleteCollectionsEdit(listOf(route.id), failed) { undo -> actions.notify(deleted, undo) } },
                             )
                         }
                     }
@@ -170,7 +199,42 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
             exit = fadeOut() + slideOutVertically { it },
         ) {
             val message = pluralStringResource(R.plurals.added_to_saved, selected.size, selected.size)
+            val resourcesNow = LocalContext.current.resources
             SelectionBar(selected.size, { selected = emptyList() }) { tint ->
+                var more by remember { mutableStateOf(false) }
+                val at = if (selected.size == 1) songs.indexOfFirst { it.id == selected.single() } else -1
+                // Positions mean something only in the whole collection, not in one category of it.
+                val canOrder = inPlaylist && picked == null && at >= 0
+                Box {
+                    IconAction(Icons.More, stringResource(R.string.more_options), { more = true }, tint)
+                    DropdownMenu(more, { more = false }, shape = RoundedCornerShape(16.dp)) {
+                        DropdownMenuItem({ Text(stringResource(R.string.add_to_collection)) }, { more = false; dialog = "pick" })
+                        DropdownMenuItem({ Text(stringResource(R.string.edit_tags_menu)) }, { more = false; dialog = "tags" })
+                        if (inPlaylist) {
+                            DropdownMenuItem(
+                                { Text(stringResource(R.string.remove_from_collection)) },
+                                {
+                                    more = false
+                                    val count = ids.size
+                                    edit(resourcesNow.getQuantityString(R.plurals.removed_from_collection, count, count)) { LibraryEdits.removeFromCollection(it, route.id, ids) }
+                                    selected = emptyList()
+                                },
+                            )
+                        }
+                        if (canOrder && at > 0) {
+                            DropdownMenuItem(
+                                { Text(stringResource(R.string.move_up)) },
+                                { more = false; edit(resourcesNow.getString(R.string.moved)) { LibraryEdits.moveInCollection(it, route.id, at, at - 1) } },
+                            )
+                        }
+                        if (canOrder && at < songs.size - 1) {
+                            DropdownMenuItem(
+                                { Text(stringResource(R.string.move_down)) },
+                                { more = false; edit(resourcesNow.getString(R.string.moved)) { LibraryEdits.moveInCollection(it, route.id, at, at + 1) } },
+                            )
+                        }
+                    }
+                }
                 IconAction(Icons.Move, stringResource(R.string.move_with_ai), { ask(move) }, tint)
                 IconAction(
                     Icons.Heart,
@@ -184,6 +248,62 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                     },
                     tint,
                 )
+            }
+        }
+        when (dialog) {
+            "rename" -> NameDialog(
+                if (inPlaylist) R.string.rename_collection else if (tagKind == TagKind.MOOD) R.string.rename_mood else R.string.rename_genre,
+                R.string.collection_name,
+                name,
+                R.string.rename,
+                { dialog = null },
+            ) { text ->
+                dialog = null
+                val message = resources.getString(R.string.renamed_to, text.trim().let { if (inPlaylist) it else it.lowercase() })
+                if (inPlaylist) edit(message) { LibraryEdits.renameCollection(it, route.id, text) } else edit(message, listOf(tagKind to name)) { LibraryEdits.renameTag(it, tagKind, name, text) }
+            }
+            "merge" -> MergeDialog(name, (if (tagKind == TagKind.MOOD) allMoods else allGenres).orEmpty(), { dialog = null }) { text ->
+                dialog = null
+                edit(resources.getString(R.string.merged_into, text.trim().lowercase()), listOf(tagKind to name)) { LibraryEdits.mergeTags(it, tagKind, listOf(name), text) }
+            }
+            "delete_tag" -> ConfirmDialog(
+                stringResource(if (tagKind == TagKind.MOOD) R.string.delete_mood else R.string.delete_genre) + ": " + name,
+                stringResource(R.string.delete_tag_text),
+                R.string.delete,
+                { dialog = null },
+            ) {
+                dialog = null
+                edit(resources.getString(R.string.tag_deleted, name), listOf(tagKind to name)) { LibraryEdits.deleteTag(it, tagKind, name) }
+            }
+            "pick" -> CollectionPickerDialog(
+                allCollections.orEmpty(),
+                if (inPlaylist) route.id else null,
+                { dialog = null },
+                { target ->
+                    dialog = null
+                    val label = allCollections?.find { it.id == target }?.name.orEmpty()
+                    edit(resources.getString(R.string.added_to_collection, label)) { LibraryEdits.addToCollection(it, target, ids) }
+                    selected = emptyList()
+                },
+                { text ->
+                    dialog = null
+                    edit(resources.getString(R.string.collection_made, text.trim())) { LibraryEdits.createCollection(it, text, ids) }
+                    selected = emptyList()
+                },
+            )
+            "tags" -> TagEditDialog(
+                selected.size,
+                allGenres.orEmpty().map { it.name },
+                (SortPrompt.MOODS + allMoods.orEmpty().map { it.name }).distinct(),
+                { dialog = null },
+            ) { action, kind, text ->
+                dialog = null
+                val clean = text.trim().lowercase()
+                when (action) {
+                    TagAction.ADD -> edit(resources.getString(R.string.tag_added, clean)) { LibraryEdits.addTag(it, kind, text, ids) }
+                    TagAction.REMOVE -> edit(resources.getString(R.string.tag_removed, clean)) { LibraryEdits.removeTag(it, kind, text, ids) }
+                }
+                selected = emptyList()
             }
         }
     }

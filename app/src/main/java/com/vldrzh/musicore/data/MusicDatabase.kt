@@ -10,10 +10,10 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 @Database(
     entities = [
         Artist::class, Album::class, Track::class, Playlist::class, PlaylistTrack::class,
-        Tag::class, TrackTag::class, TrackProfile::class,
+        Tag::class, TrackTag::class, TrackProfile::class, BlockedTag::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun musicDao(): MusicDao
