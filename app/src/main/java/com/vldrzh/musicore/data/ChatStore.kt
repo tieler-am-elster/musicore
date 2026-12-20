@@ -1,6 +1,8 @@
 package com.vldrzh.musicore.data
 
 import android.util.AtomicFile
+import com.vldrzh.musicore.assistant.Proposal
+import com.vldrzh.musicore.assistant.Reply
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.CoroutineScope
@@ -11,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** A conversation with the assistant. Until a model is connected, only the user's side is kept. */
+/** A conversation with the assistant. */
 data class Chat(
     val id: Long,
     val title: String,
@@ -20,6 +22,8 @@ data class Chat(
     val pinned: Boolean = false,
     /** The name of the sample conversation this chat starts with, if any. */
     val example: String? = null,
+    /** The assistant's answers, by the index of the message they belong to. */
+    val replies: Map<Int, Reply> = emptyMap(),
 ) {
     /** True when every word of [query] is in the title or in a message. */
     fun matches(query: String): Boolean =
@@ -73,6 +77,16 @@ class ChatStore(file: File) {
         .put("updatedAt", chat.updatedAt)
         .put("pinned", chat.pinned)
         .putOpt("example", chat.example)
+        .put("replies", JSONArray(chat.replies.map { (at, reply) -> write(at, reply) }))
+
+    private fun write(at: Int, reply: Reply) = JSONObject()
+        .put("at", at)
+        .put("blocks", ReplyBlock.toJson(reply.blocks))
+        .putOpt("proposal", reply.proposal?.toJson())
+        .put("written", reply.written)
+        .put("shown", JSONArray(reply.shown))
+        .put("cost", reply.cost)
+        .put("steps", reply.steps)
 
     private fun read(json: JSONObject): Chat {
         val messages = json.getJSONArray("messages")
@@ -83,6 +97,22 @@ class ChatStore(file: File) {
             updatedAt = json.getLong("updatedAt"),
             pinned = json.getBoolean("pinned"),
             example = if (json.has("example")) json.getString("example") else null,
+            // Chats from before the assistant worked have none.
+            replies = json.optJSONArray("replies")?.let { replies ->
+                (0 until replies.length()).associate { replies.getJSONObject(it).let { reply -> reply.getInt("at") to readReply(reply) } }
+            }.orEmpty(),
+        )
+    }
+
+    private fun readReply(json: JSONObject): Reply {
+        val shown = json.getJSONArray("shown")
+        return Reply(
+            blocks = ReplyBlock.parse(json.getString("blocks")),
+            proposal = if (json.has("proposal")) Proposal.parse(json.getString("proposal")) else null,
+            written = json.getString("written"),
+            shown = List(shown.length()) { shown.getString(it) },
+            cost = json.getDouble("cost"),
+            steps = json.getInt("steps"),
         )
     }
 }

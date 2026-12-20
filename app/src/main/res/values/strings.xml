@@ -57,8 +57,24 @@
     <string name="delete_chats_note">You can undo this for a few seconds afterwards.</string>
     <string name="ask_hint">Ask for music or edit your library</string>
     <string name="send">Send</string>
-    <string name="not_connected">I\'m not connected to a model yet, so I can\'t answer this. Your message stays in this chat.</string>
-    <string name="example_note">Example conversation. The assistant isn\'t connected to a model yet.</string>
+    <string name="thinking">Thinking…</string>
+    <string name="searching_library">Searching your library: %1$s</string>
+    <string name="no_answer">This message has no answer yet.</string>
+    <string name="not_in_library">Not in your library</string>
+    <plurals name="changes">
+        <item quantity="one">%1$d change to your library</item>
+        <item quantity="other">%1$d changes to your library</item>
+    </plurals>
+    <plurals name="changes_applied">
+        <item quantity="one">%1$d change applied</item>
+        <item quantity="other">%1$d changes applied</item>
+    </plurals>
+    <string name="library_changed">Your library has changed since, so nothing was done. Ask the assistant again.</string>
+    <string name="request_collection">In my collection “%1$s”, </string>
+    <string name="request_group">For the songs under “%1$s”, </string>
+    <string name="request_songs">Put these songs from “%1$s” into another collection: %2$s. The collection is </string>
+    <string name="song_by">“%1$s” by %2$s</string>
+    <string name="example_note">Example conversation from before the assistant was connected. New messages get a real answer.</string>
     <string name="example_picks">Three picks from your library, all instrumental with slow builds.</string>
     <string name="example_picks_source">Searched your library: Focus, no vocals</string>
     <string name="example_discover">Yes. Try Year of No Light, album Ausserwelt. It is close in sound but leans into more progressive song structures.</string>
@@ -274,7 +290,7 @@
     <string name="always_previewed">Always previewed</string>
     <string name="always_previewed_note">The assistant shows every change first. Nothing happens until you apply it, and you can undo it afterwards.</string>
     <string name="lock_edits">Keep my edits locked</string>
-    <string name="lock_edits_note">The AI never overwrites what you changed by hand</string>
+    <string name="lock_edits_note">The AI never overwrites tags you set by hand</string>
     <string name="finding_music">Finding music</string>
     <string name="suggest_outside">Suggest music from outside my library</string>
     <string name="suggest_outside_note">New finds are marked Not in your library</string>
@@ -282,8 +298,8 @@
     <string name="send_inbox_note">Add to library files them in the Inbox first</string>
     <string name="show_searched">Show what the assistant searched</string>
     <string name="show_searched_note">A short line under each answer</string>
-    <string name="saved_for_later">Saved for later</string>
-    <string name="saved_for_later_note">The assistant isn\'t connected to a model yet. These choices are kept and apply once it is.</string>
+    <string name="saved_for_later">No Inbox yet</string>
+    <string name="saved_for_later_note">Until it is built, Add to library opens a search where you pick the right song, and the Inbox choice above does nothing.</string>
 
     <string name="preferred_player">Preferred player</string>
     <string name="metrolist_player_note">Opens the album or search straight in the app</string>
@@ -298,7 +314,7 @@
 
     <string name="provider_receives">What the AI provider receives</string>
     <string name="sent_title">Sent with your requests</string>
-    <string name="sent_note">Your message, plus album titles, artists and collection names the assistant needs to answer.</string>
+    <string name="sent_note">Your messages in the chat, plus the songs, albums, artists, tags and collection names the assistant needs to answer.</string>
     <string name="never_sent_title">Never sent</string>
     <string name="never_sent_note">Your account, your play history and your API key stay on this phone.</string>
     <string name="include_saved">Include saved songs</string>

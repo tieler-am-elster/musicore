@@ -20,6 +20,12 @@ class ChatCardsTest {
             ReplyBlock.One(artist),
             ReplyBlock.Carousel(listOf(album, song, artist)),
             ReplyBlock.One(Suggestion.Song("BSTsnWoslP4", "Bare", "Queen")),
+            ReplyBlock.Carousel(
+                listOf(
+                    Suggestion.Outside(Suggestion.Kind.ALBUM, "Cult of Luna", "Salvation", 2004, "Slow and heavy."),
+                    Suggestion.Outside(Suggestion.Kind.ARTIST, "Cult of Luna"),
+                ),
+            ),
         )
         assertEquals(blocks, ReplyBlock.parse(ReplyBlock.toJson(blocks)))
     }
@@ -33,6 +39,9 @@ class ChatCardsTest {
             {"type":"nope"},
             {"type":"album","title":"A","artist":"B","coverId":"not an ID, and it must not reach an address","year":-3,"reason":" "},
             {"type":"artist","name":"C","channelId":"nonsense"},
+            {"type":"outside","kind":"song","artist":"No title"},
+            {"type":"outside","kind":"artist","artist":"A","title":"An artist has none"},
+            {"type":"outside","kind":"film","artist":"A","title":"B"},
             {"type":"carousel","items":[{"type":"text","text":"not a suggestion"}]},
             {"type":"carousel","items":[{"type":"song","videoId":"BSTsnWoslP4","title":"T","artist":"A","durationMs":0}, 5]},
             "text"

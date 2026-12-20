@@ -39,6 +39,17 @@ android {
     }
 }
 
+// -Peval.model=<OpenRouter model> lets the assistant's evaluation call that model, which costs money.
+// The key comes from the environment variable OPENROUTER_API_KEY.
+tasks.withType<Test>().configureEach {
+    val model = providers.gradleProperty("eval.model").orNull ?: return@configureEach
+    systemProperty("eval.model", model)
+    for (name in listOf("eval.cap", "eval.only", "eval.repeat")) providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+    systemProperty("eval.report", layout.buildDirectory.file("reports/assistant-eval.md").get().asFile.path)
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
+}
+
 room3 {
     schemaDirectory("$projectDir/schemas")
 }
@@ -52,7 +63,10 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
+    implementation(libs.kotlinx.serialization.json)
     ksp(libs.androidx.room.compiler)
+
+    testImplementation(libs.junit)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)

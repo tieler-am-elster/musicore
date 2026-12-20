@@ -2,6 +2,15 @@ package com.vldrzh.musicore.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.vldrzh.musicore.assistant.ChangeKind
+import com.vldrzh.musicore.assistant.ChangeLine
+import com.vldrzh.musicore.assistant.ChangeSet
+import com.vldrzh.musicore.assistant.CollectionChange
+import com.vldrzh.musicore.assistant.CollectionState
+import com.vldrzh.musicore.assistant.Proposal
+import com.vldrzh.musicore.assistant.ProposalStatus
+import com.vldrzh.musicore.assistant.Reply
+import com.vldrzh.musicore.assistant.TagRow
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,6 +39,31 @@ class ChatStoreTest {
 
         ChatStore(file).save(chats.copy(openId = null)).join()
         assertNull(ChatStore(file).load()!!.openId)
+    }
+
+    @Test
+    fun repliesSurviveReopening() = runBlocking {
+        val proposal = Proposal(
+            listOf(ChangeLine(ChangeKind.RENAME, "Rename collection", "Old → New")),
+            ChangeSet(
+                collections = listOf(CollectionChange(3, CollectionState("Old", listOf(1, 2)), CollectionState("New", listOf(2, 1)))),
+                addedTags = listOf(TagRow(1, TagKind.GENRE, "shoegaze", Origin.USER)),
+            ),
+            ProposalStatus.APPLIED,
+        )
+        val answer = Reply(listOf(ReplyBlock.Text("Done.")), proposal, """{"text":"Done."}""", listOf("c3 New"), 0.0012, 3)
+        val chats = Chats(listOf(chat.copy(example = null, replies = mapOf(1 to answer))), openId = 7)
+        ChatStore(file).save(chats).join()
+        assertEquals(chats, ChatStore(file).load())
+    }
+
+    @Test
+    fun chatsFromBeforeTheAssistantStillLoad() = runBlocking {
+        ChatStore(file).save(Chats(listOf(chat), 7)).join()
+        val text = file.readText()
+        assertTrue(text.contains("\"replies\":[]"))
+        file.writeText(text.replace("\"replies\":[]", "\"other\":0"))
+        assertEquals(listOf(chat), ChatStore(file).load()!!.all)
     }
 
     @Test

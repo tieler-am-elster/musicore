@@ -1,0 +1,126 @@
+package com.vldrzh.musicore.data
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.Query
+import androidx.room3.Transaction
+import com.vldrzh.musicore.assistant.ChangeSet
+import com.vldrzh.musicore.assistant.CollectionState
+import com.vldrzh.musicore.assistant.Library
+import com.vldrzh.musicore.assistant.LibraryChangedException
+import com.vldrzh.musicore.assistant.TagRow
+import java.util.UUID
+
+/** Starts the ID of collections made in Musicore, so that an import never takes one for Metrolist's. */
+private const val OWN_PLAYLIST = "musicore:"
+
+/** What the assistant reads, and the one place where its changes are written. */
+@Dao
+interface AssistantDao {
+    @Transaction
+    suspend fun library(): Library = Library(tracks(), artists(), albums(), playlists(), playlistTracks(), tags(), profiles())
+
+    /**
+     * Writes [changes], all or nothing, and returns what was really done, which is what an undo has to take
+     * back. Throws [LibraryChangedException] when a collection isn't as it was when the change was worked out.
+     */
+    @Transaction
+    suspend fun apply(changes: ChangeSet): ChangeSet {
+        val songs = trackIds().toHashSet()
+        val collections = changes.collections.map { change ->
+            val before = change.before
+            val after = change.after
+            if (before != null && collection(change.id) != before) throw LibraryChangedException()
+            if (after != null && after.songs.any { it !in songs }) throw LibraryChangedException()
+            if (after == null) {
+                delete(change.id!!)
+                return@map change
+            }
+            val id = if (before == null) {
+                insert(Playlist(name = after.name, metrolistId = OWN_PLAYLIST + UUID.randomUUID()))
+            } else {
+                change.id!!.also { rename(it, after.name); clear(it) }
+            }
+            insert(after.songs.mapIndexed { position, song -> PlaylistTrack(id, position, song) })
+            change.copy(id = id)
+        }
+        val removed = changes.removedTags.filter { removeTag(it.trackId, it.kind, it.name, it.origin) > 0 }
+        val added = changes.addedTags.filter { tag ->
+            // The user may have added the same tag since. Then it stays theirs, and an undo leaves it alone.
+            val free = tag.trackId in songs && countTags(tag.trackId, tag.kind, tag.name) == 0
+            if (free) {
+                addTagName(tag.kind, tag.name)
+                addTag(tag.trackId, tag.kind, tag.name, tag.origin)
+            }
+            free
+        }
+        val saved = changes.saved.filter { setLiked(it, true) > 0 }
+        val unsaved = changes.unsaved.filter { setLiked(it, false) > 0 }
+        return ChangeSet(collections, added, removed, saved, unsaved)
+    }
+
+    suspend fun collection(id: Long?): CollectionState? {
+        val name = id?.let { playlistName(it) } ?: return null
+        return CollectionState(name, songIds(id))
+    }
+
+    @Query("SELECT * FROM tracks ORDER BY id")
+    suspend fun tracks(): List<Track>
+
+    @Query("SELECT * FROM artists")
+    suspend fun artists(): List<Artist>
+
+    @Query("SELECT * FROM albums")
+    suspend fun albums(): List<Album>
+
+    @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE")
+    suspend fun playlists(): List<Playlist>
+
+    @Query("SELECT * FROM playlist_tracks")
+    suspend fun playlistTracks(): List<PlaylistTrack>
+
+    @Query("SELECT tt.trackId, g.kind, g.name, tt.origin FROM track_tags tt JOIN tags g ON g.id = tt.tagId ORDER BY tt.rowid")
+    suspend fun tags(): List<TagRow>
+
+    @Query("SELECT * FROM track_profiles")
+    suspend fun profiles(): List<TrackProfile>
+
+    @Query("SELECT id FROM tracks")
+    suspend fun trackIds(): List<Long>
+
+    @Query("SELECT name FROM playlists WHERE id = :id")
+    suspend fun playlistName(id: Long): String?
+
+    @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :id ORDER BY position")
+    suspend fun songIds(id: Long): List<Long>
+
+    @Insert
+    suspend fun insert(playlist: Playlist): Long
+
+    @Insert
+    suspend fun insert(songs: List<PlaylistTrack>)
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :id")
+    suspend fun clear(id: Long)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT COUNT(*) FROM track_tags tt JOIN tags g ON g.id = tt.tagId WHERE tt.trackId = :song AND g.kind = :kind AND g.name = :name")
+    suspend fun countTags(song: Long, kind: String, name: String): Int
+
+    @Query("INSERT OR IGNORE INTO tags(kind, name) VALUES(:kind, :name)")
+    suspend fun addTagName(kind: String, name: String)
+
+    @Query("INSERT INTO track_tags(trackId, tagId, origin) SELECT :song, id, :origin FROM tags WHERE kind = :kind AND name = :name")
+    suspend fun addTag(song: Long, kind: String, name: String, origin: String)
+
+    @Query("DELETE FROM track_tags WHERE trackId = :song AND origin = :origin AND tagId IN (SELECT id FROM tags WHERE kind = :kind AND name = :name)")
+    suspend fun removeTag(song: Long, kind: String, name: String, origin: String): Int
+
+    @Query("UPDATE tracks SET liked = :liked WHERE id = :id AND liked != :liked")
+    suspend fun setLiked(id: Long, liked: Boolean): Int
+}

@@ -40,6 +40,22 @@ sealed interface Suggestion {
         val channelId: String? = null,
         override val reason: String? = null,
     ) : Suggestion
+
+    /**
+     * Music that isn't in the library, known only by name. The model may be wrong about it, so it has no
+     * ID or cover, and its card opens a search. [title] is null for an artist.
+     */
+    data class Outside(
+        val kind: Kind,
+        val artist: String,
+        val title: String? = null,
+        val year: Int? = null,
+        override val reason: String? = null,
+    ) : Suggestion {
+        override val coverId: String? get() = null
+    }
+
+    enum class Kind { SONG, ALBUM, ARTIST }
 }
 
 /** One part of an assistant reply, in the order it is shown. */
@@ -85,6 +101,8 @@ sealed interface ReplyBlock {
                 .putOpt("coverId", coverId).putOpt("year", year).putOpt("reason", reason)
             is Suggestion.Artist -> JSONObject().put("type", "artist").put("name", name)
                 .putOpt("coverId", coverId).putOpt("channelId", channelId).putOpt("reason", reason)
+            is Suggestion.Outside -> JSONObject().put("type", "outside").put("kind", kind.name.lowercase()).put("artist", artist)
+                .putOpt("title", title).putOpt("year", year).putOpt("reason", reason)
         }
 
         private fun JSONObject.block(): ReplyBlock? = when (optString("type")) {
@@ -112,6 +130,16 @@ sealed interface ReplyBlock {
                 if (title == null || artist == null) null else Suggestion.Album(title, artist, cover(), number("year")?.toInt(), text("reason"))
             }
             "artist" -> text("name")?.let { Suggestion.Artist(it, cover(), text("channelId")?.takeIf { id -> CHANNEL_ID.matches(id) }, text("reason")) }
+            "outside" -> {
+                val kind = Suggestion.Kind.entries.find { it.name.equals(text("kind"), ignoreCase = true) }
+                val artist = text("artist")
+                val title = text("title")
+                if (kind == null || artist == null || (title == null) != (kind == Suggestion.Kind.ARTIST)) {
+                    null
+                } else {
+                    Suggestion.Outside(kind, artist, title, number("year")?.toInt(), text("reason"))
+                }
+            }
             else -> null
         }
 

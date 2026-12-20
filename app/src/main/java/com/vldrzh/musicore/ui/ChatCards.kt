@@ -53,6 +53,8 @@ class CardContext(
     val inLibrary: Set<String>,
     val actions: AppActions,
     val addSong: (Suggestion.Song) -> Unit,
+    /** Looks for music from outside the library, so that the user can pick the right songs to add. */
+    val find: (Suggestion.Outside) -> Unit,
 )
 
 fun Suggestion.Song.toFound() = FoundSong(videoId, title, artist, channelId = null, album = album, albumId = null, year = null, durationMs = durationMs)
@@ -77,18 +79,26 @@ private val Suggestion.name: String
         is Suggestion.Song -> title
         is Suggestion.Album -> title
         is Suggestion.Artist -> name
+        is Suggestion.Outside -> title ?: artist
     }
+
+private val Suggestion.isArtist: Boolean get() = this is Suggestion.Artist || this is Suggestion.Outside && kind == Suggestion.Kind.ARTIST
+
+/** What to type into a search to find it. */
+val Suggestion.Outside.query: String get() = listOfNotNull(artist, title).joinToString(" ")
 
 private fun Suggestion.detail(): String = when (this) {
     is Suggestion.Song -> listOfNotNull(artist, album).joinToString(" · ")
     is Suggestion.Album -> listOfNotNull(artist, year?.toString()).joinToString(" · ")
     is Suggestion.Artist -> ""
+    is Suggestion.Outside -> listOfNotNull(artist.takeIf { title != null }, year?.toString()).joinToString(" · ")
 }
 
 private fun Suggestion.link(): Uri = when (this) {
     is Suggestion.Song -> Links.song(videoId)
     is Suggestion.Album -> Links.search("$artist $title")
     is Suggestion.Artist -> channelId?.let(Links::artist) ?: Links.search(name)
+    is Suggestion.Outside -> Links.search(query)
 }
 
 /** 5:55, or 1:02:03 for a long one. */
@@ -101,14 +111,14 @@ private fun playtime(ms: Long): String {
 @Composable
 private fun SuggestionRow(suggestion: Suggestion, cards: CardContext) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        SuggestionCover(suggestion, Modifier.size(88.dp), if (suggestion is Suggestion.Artist) CircleShape else RoundedCornerShape(20.dp))
+        SuggestionCover(suggestion, Modifier.size(88.dp), if (suggestion.isArtist) CircleShape else RoundedCornerShape(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Badges(suggestion, cards)
             RowText(suggestion.name, suggestion.detail())
         }
     }
     suggestion.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-    SuggestionActions(suggestion, cards, stacked = suggestion is Suggestion.Song)
+    SuggestionActions(suggestion, cards, stacked = suggestion is Suggestion.Song || suggestion is Suggestion.Outside)
 }
 
 /** A suggestion as a card of a fixed width, for a carousel. */
@@ -116,7 +126,7 @@ private fun SuggestionRow(suggestion: Suggestion, cards: CardContext) {
 private fun SuggestionTile(suggestion: Suggestion, cards: CardContext) {
     Surface(Modifier.width(232.dp), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            if (suggestion is Suggestion.Artist) {
+            if (suggestion.isArtist) {
                 Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
                     SuggestionCover(suggestion, Modifier.size(148.dp), CircleShape, 32.sp)
                 }
@@ -150,13 +160,14 @@ private fun SuggestionTile(suggestion: Suggestion, cards: CardContext) {
 private fun Badges(suggestion: Suggestion, cards: CardContext) {
     val scheme = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val kind = when (suggestion) {
-            is Suggestion.Song -> R.string.kind_song
-            is Suggestion.Album -> R.string.kind_album
-            is Suggestion.Artist -> R.string.kind_artist
+        val kind = when {
+            suggestion.isArtist -> R.string.kind_artist
+            suggestion is Suggestion.Song || suggestion is Suggestion.Outside && suggestion.kind == Suggestion.Kind.SONG -> R.string.kind_song
+            else -> R.string.kind_album
         }
         Badge(stringResource(kind), scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
         if (suggestion is Suggestion.Song && suggestion.videoId in cards.inLibrary) Badge(stringResource(R.string.in_library), icon = Icons.Check)
+        if (suggestion is Suggestion.Outside) Badge(stringResource(R.string.not_in_library))
     }
 }
 
@@ -183,20 +194,22 @@ private fun SuggestionCover(suggestion: Suggestion, modifier: Modifier, shape: S
     }
 }
 
-/** Opens the suggestion in a player; for a song, also adds it to the library. */
+/** Opens the suggestion in a player, or a search for it when it is from outside the library; also adds it to the library. */
 @Composable
 private fun SuggestionActions(suggestion: Suggestion, cards: CardContext, stacked: Boolean) {
     val context = LocalContext.current
     val player = cards.player
     val link = suggestion.link()
     val copied = stringResource(R.string.link_copied)
+    val outside = suggestion is Suggestion.Outside
+    val openLabel = if (outside) R.string.search_in else R.string.open_in
     val open = @Composable { modifier: Modifier ->
         SplitAction(
-            stringResource(R.string.open_in, player.label),
-            Icons.Open,
+            stringResource(openLabel, player.label),
+            if (outside) Icons.Search else Icons.Open,
             onClick = { cards.actions.play(link, null) },
             choices = listOf(
-                MenuChoice(stringResource(R.string.open_in, player.other.label)) { cards.actions.play(link, player.other) },
+                MenuChoice(stringResource(openLabel, player.other.label)) { cards.actions.play(link, player.other) },
                 MenuChoice(stringResource(R.string.copy_link)) { Links.copy(context, link); cards.actions.notify(copied, null) },
             ),
             modifier = modifier,
@@ -214,6 +227,12 @@ private fun SuggestionActions(suggestion: Suggestion, cards: CardContext, stacke
             ) {
                 Icon(if (known) Icons.Check else Icons.Plus, null, Modifier.size(18.dp))
                 Text(stringResource(if (known) R.string.in_library else R.string.add_to_library), Modifier.padding(start = 8.dp), maxLines = 1)
+            }
+        }
+        if (suggestion is Suggestion.Outside && !suggestion.isArtist) {
+            Button({ cards.find(suggestion) }, modifier.height(40.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
+                Icon(Icons.Plus, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.add_to_library), Modifier.padding(start = 8.dp), maxLines = 1)
             }
         }
     }

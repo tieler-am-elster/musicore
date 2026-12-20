@@ -21,6 +21,7 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun sortDao(): SortDao
     abstract fun addDao(): AddDao
+    abstract fun assistantDao(): AssistantDao
 
     companion object {
         fun open(context: Context, name: String = "musicore.db"): MusicDatabase =

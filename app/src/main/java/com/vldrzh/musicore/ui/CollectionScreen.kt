@@ -81,10 +81,14 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     val categories = remember(songs) { topGroups(songs, ::category) }
     val shown = remember(songs, picked) { songs.filter { picked == null || category(it) == picked } }
     val link = group?.youtubeId?.let { if (isArtist) Links.artist(it) else Links.playlist(it) }
-    val askAssistant = {
-        assistant.organise()
+    val name = group?.name.orEmpty()
+    val request = stringResource(if (route.place == Place.PLAYLIST) R.string.request_collection else R.string.request_group, name)
+    val ask = { text: String ->
+        assistant.organise(text)
         actions.navigator.home(Tab.ASSISTANT)
     }
+    val picks = songs.filter { it.id in selected }.distinctBy { it.id }.map { stringResource(R.string.song_by, it.title, it.artist) }
+    val move = stringResource(R.string.request_songs, name, picks.joinToString(", "))
 
     BackHandler(selected.isNotEmpty()) { selected = emptyList() }
 
@@ -113,7 +117,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        DescriptionCard(askAssistant)
+                        DescriptionCard { ask(request) }
                     }
                 }
                 item { ChipRow(categories, picked, { picked = it; selected = emptyList() }, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
@@ -140,7 +144,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
         ) {
             val message = pluralStringResource(R.plurals.added_to_saved, selected.size, selected.size)
             SelectionBar(selected.size, { selected = emptyList() }) { tint ->
-                IconAction(Icons.Move, stringResource(R.string.move_with_ai), askAssistant, tint)
+                IconAction(Icons.Move, stringResource(R.string.move_with_ai), { ask(move) }, tint)
                 IconAction(
                     Icons.Heart,
                     stringResource(R.string.add_to_saved),

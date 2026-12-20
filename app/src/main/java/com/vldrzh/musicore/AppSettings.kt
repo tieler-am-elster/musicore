@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
+import com.vldrzh.musicore.assistant.AssistantOptions
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -23,8 +24,7 @@ class Toggle(private val prefs: SharedPreferences, private val key: String, defa
 
 /**
  * What the Settings pages choose, apart from the model settings, which [SortViewModel] holds.
- * Only the theme choices and the player act so far. The assistant isn't connected to a model,
- * so its choices are kept for when it is.
+ * The Inbox and playback choices are only kept for now: what they steer isn't built yet.
  */
 class AppSettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
@@ -75,5 +75,17 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
 
     companion object {
         val HISTORY_CHOICES = listOf(7, 30, 90, 0)
+
+        // The assistant reads its choices from the preferences when it answers. The defaults are the same as above.
+        fun assistantOptions(prefs: SharedPreferences) = AssistantOptions(
+            lockEdits = prefs.getBoolean("lock_edits", true),
+            suggestOutside = prefs.getBoolean("suggest_outside", true),
+            showSearched = prefs.getBoolean("show_searched", true),
+            includeSaved = prefs.getBoolean("include_saved", true),
+        )
+
+        fun keepsHistory(prefs: SharedPreferences): Boolean = prefs.getBoolean("keep_history", true)
+
+        fun historyDays(prefs: SharedPreferences): Int = prefs.getInt("history_days", 30)
     }
 }
