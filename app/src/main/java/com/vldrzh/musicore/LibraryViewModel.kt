@@ -16,6 +16,7 @@ import com.vldrzh.musicore.data.LibrarySong
 import com.vldrzh.musicore.data.SongTag
 import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.metrolist.InvalidBackupException
+import com.vldrzh.musicore.ui.Place
 import com.vldrzh.musicore.metrolist.MetrolistBackupReader
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val artists: StateFlow<List<LibraryGroup>?> = dao.artists().shared()
     val moods: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.MOOD).shared()
     val genres: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.GENRE).shared()
+    val albums: StateFlow<List<LibraryGroup>?> = dao.albums().shared()
     val songs: StateFlow<List<LibrarySong>?> = dao.songs().shared()
     val savedSongs: StateFlow<List<LibrarySong>?> = dao.savedSongs().shared()
 
@@ -54,6 +56,46 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun playlistSongs(id: Long) = dao.playlistSongs(id)
     fun artistSongs(id: Long) = dao.artistSongs(id)
     fun tagSongs(id: Long) = dao.tagSongs(id)
+    fun albumSongs(id: Long) = dao.albumSongs(id)
+
+    fun createCollection(name: String) {
+        viewModelScope.launch { dao.createPlaylist(name.trim()) }
+    }
+
+    /** Deletes collections, keeping their songs, and hands [done] a function that brings them back. */
+    fun deleteCollections(ids: List<Long>, done: (undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            val gone = dao.deletePlaylists(ids)
+            done { viewModelScope.launch { dao.restorePlaylists(gone) } }
+        }
+    }
+
+    /**
+     * Puts every song of the chosen collections, albums, artists, moods and genres in Saved. [done] gets how many
+     * were new, and a function that takes just those out again, or null if there were none.
+     */
+    fun saveGroups(groups: List<Pair<Place, Long>>, done: (added: Int, undo: (() -> Unit)?) -> Unit) {
+        viewModelScope.launch {
+            val ids = mutableSetOf<Long>()
+            for ((place, group) in groups.groupBy({ it.first }, { it.second })) {
+                for (chunk in group.chunked(500)) {
+                    ids += when (place) {
+                        Place.PLAYLIST -> dao.playlistTrackIds(chunk)
+                        Place.ALBUM -> dao.albumTrackIds(chunk)
+                        Place.ARTIST -> dao.artistTrackIds(chunk)
+                        Place.MOOD, Place.GENRE -> dao.tagTrackIds(chunk)
+                        else -> emptyList()
+                    }
+                }
+            }
+            val fresh = ids.chunked(500).flatMap { dao.unsaved(it) }
+            fresh.chunked(500).forEach { dao.setLiked(it, true) }
+            val undo: (() -> Unit)? = if (fresh.isEmpty()) null else ({
+                viewModelScope.launch { fresh.chunked(500).forEach { dao.setLiked(it, false) } }
+            })
+            done(fresh.size, undo)
+        }
+    }
 
     fun setSaved(songs: List<LibrarySong>, saved: Boolean) {
         // SQLite limits how many values one statement takes.

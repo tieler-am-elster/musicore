@@ -5,14 +5,17 @@ package com.vldrzh.musicore.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -31,6 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,19 +67,24 @@ import com.vldrzh.musicore.data.LibraryGroup
 
 private enum class Shelf(@StringRes val label: Int, val place: Place) {
     COLLECTIONS(R.string.collections, Place.PLAYLIST),
+    ALBUMS(R.string.albums, Place.ALBUM),
     MOODS(R.string.moods, Place.MOOD),
     GENRES(R.string.genres, Place.GENRE),
     ARTISTS(R.string.artists, Place.ARTIST),
 }
 
-private data class Tile(val place: Place, val group: LibraryGroup)
+private data class Tile(val place: Place, val group: LibraryGroup) {
+    val key: String get() = "$place:${group.id}"
+}
 
 @Composable
 fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add: AddMusicViewModel, actions: AppActions) {
     val playlists by library.playlists.collectAsState()
+    val albums by library.albums.collectAsState()
     val artists by library.artists.collectAsState()
     val moods by library.moods.collectAsState()
     val genres by library.genres.collectAsState()
+    val context = LocalContext.current
     var shelf by rememberSaveable { mutableStateOf(Shelf.COLLECTIONS) }
     var query by rememberSaveable { mutableStateOf("") }
     val search = query.trim()
@@ -77,7 +92,9 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
         add.startOver()
         actions.navigator.open(Route(Place.ADD))
     }
-    val groups = listOf(playlists, moods, genres, artists) // In the order of Shelf.
+    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val groups = listOf(playlists, albums, moods, genres, artists) // In the order of Shelf.
     val tiles = remember(groups, shelf, search) {
         Shelf.entries.filter { search.isNotEmpty() || it == shelf }
             .flatMap { from -> groups[from.ordinal].orEmpty().map { Tile(from.place, it) } }
@@ -85,6 +102,13 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
     }
     val songs = if (search.isEmpty()) emptyList() else library.songs.collectAsState().value
     val foundSongs = remember(songs, search) { if (search.isEmpty()) emptyList() else songs.orEmpty().filter { it.matches(search) } }
+
+    // What was selected may be gone by now, such as a collection deleted from its own screen.
+    val chosen = tiles.filter { it.key in selected }
+    fun toggle(tile: Tile) {
+        selected = if (tile.key in selected) selected - tile.key else selected + tile.key
+    }
+    BackHandler(selected.isNotEmpty()) { selected = emptyList() }
 
     Box(Modifier.fillMaxSize()) {
         Column {
@@ -103,7 +127,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
             // Search looks at everything, so no shelf is selected while it is in use.
             LazyRow(Modifier.padding(vertical = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Shelf.entries) {
-                    SelectChip(stringResource(it.label), search.isEmpty() && it == shelf, { shelf = it; query = "" })
+                    SelectChip(stringResource(it.label), search.isEmpty() && it == shelf, { shelf = it; query = ""; selected = emptyList() })
                 }
             }
             when {
@@ -114,8 +138,14 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(tiles, key = { _, tile -> "${tile.place}${tile.group.id}" }) { index, tile ->
-                        GroupTile(index, tile.group) { actions.navigator.open(Route(tile.place, tile.group.id)) }
+                    itemsIndexed(tiles, key = { _, tile -> tile.key }) { index, tile ->
+                        GroupTile(
+                            index,
+                            tile.group,
+                            tile.key in selected,
+                            onClick = { if (selected.isEmpty()) actions.navigator.open(Route(tile.place, tile.group.id)) else toggle(tile) },
+                            onSelect = { toggle(tile) },
+                        )
                     }
                     if (foundSongs.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -134,20 +164,84 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
                     Button({ actions.navigator.open(Route(Place.IMPORT)) }) { Text(stringResource(R.string.import_music)) }
                     TextButton(addMusic) { Text(stringResource(R.string.add_music)) }
                 }
+                shelf == Shelf.ALBUMS -> EmptyState(stringResource(R.string.albums_empty))
                 shelf == Shelf.MOODS -> EmptyState(stringResource(R.string.moods_empty)) { SortButton(actions) }
                 shelf == Shelf.GENRES -> EmptyState(stringResource(R.string.genres_empty)) { SortButton(actions) }
                 else -> EmptyState(stringResource(R.string.collections_empty))
             }
         }
-        AddMenu(
+        val deletable = chosen.isNotEmpty() && chosen.all { it.place == Place.PLAYLIST }
+        AnimatedVisibility(
+            chosen.isNotEmpty(),
+            Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+        ) {
+            val allSaved = stringResource(R.string.all_in_saved)
+            SelectionBar(chosen.size, { selected = emptyList() }) { tint ->
+                IconAction(
+                    Icons.Heart,
+                    stringResource(R.string.add_all_to_saved),
+                    {
+                        library.saveGroups(chosen.map { it.place to it.group.id }) { added, undo ->
+                            actions.notify(if (added == 0) allSaved else context.resources.getQuantityString(R.plurals.added_to_saved, added, added), undo)
+                        }
+                        selected = emptyList()
+                    },
+                    tint,
+                )
+                if (deletable) {
+                    IconAction(
+                        Icons.Delete,
+                        stringResource(R.string.delete),
+                        {
+                            val ids = chosen.map { it.group.id }
+                            library.deleteCollections(ids) { undo ->
+                                actions.notify(context.resources.getQuantityString(R.plurals.collections_deleted, ids.size, ids.size), undo)
+                            }
+                            selected = emptyList()
+                        },
+                        tint,
+                    )
+                }
+            }
+        }
+        if (selected.isEmpty()) AddMenu(
             Modifier.align(Alignment.BottomEnd),
             onAsk = { assistant.organise(); actions.navigator.home(Tab.ASSISTANT) },
             onSort = { actions.navigator.open(Route(Place.SORT)) },
             onImport = { actions.navigator.open(Route(Place.IMPORT)) },
-            onCreate = actions.notBuiltYet,
+            onCreate = { naming = true },
             onAdd = addMusic,
         )
     }
+    if (naming) NewCollectionDialog({ naming = false }) { name ->
+        naming = false
+        library.createCollection(name)
+        shelf = Shelf.COLLECTIONS
+        query = ""
+    }
+}
+
+@Composable
+private fun NewCollectionDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val ready = name.isNotBlank()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.new_collection)) },
+        text = {
+            PillField(
+                name,
+                { name = it },
+                stringResource(R.string.collection_name),
+                imeAction = ImeAction.Done,
+                onDone = { if (ready) onCreate(name) },
+            )
+        },
+        confirmButton = { TextButton({ onCreate(name) }, enabled = ready) { Text(stringResource(R.string.create)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -155,11 +249,13 @@ private fun SortButton(actions: AppActions) {
     Button({ actions.navigator.open(Route(Place.SORT)) }) { Text(stringResource(R.string.sort_with_ai)) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GroupTile(index: Int, group: LibraryGroup, onClick: () -> Unit) {
+private fun GroupTile(index: Int, group: LibraryGroup, selected: Boolean, onClick: () -> Unit, onSelect: () -> Unit) {
     val colors = coverColors(index)
+    val label = stringResource(R.string.select_group, group.name)
     Column(
-        Modifier.clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
+        Modifier.clip(RoundedCornerShape(28.dp)).combinedClickable(onLongClickLabel = label, onLongClick = onSelect, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
@@ -173,6 +269,11 @@ private fun GroupTile(index: Int, group: LibraryGroup, onClick: () -> Unit) {
                 color = colors.ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp,
             )
             group.coverId?.let { Cover(it, large = true) }
+            if (selected) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Check, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
         }
         Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
             Text(group.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

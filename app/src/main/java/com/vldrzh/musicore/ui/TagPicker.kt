@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,6 +57,10 @@ data class TagDraft(
         genres = tags.filter { it.kind == TagKind.GENRE }.map { it.name },
         moods = tags.filter { it.kind == TagKind.MOOD }.map { it.name },
     )
+
+    /** Adds genres and moods, such as the AI's, to what is there; moods outside the list are left out. */
+    fun merged(newGenres: List<String>, newMoods: List<String>): TagDraft =
+        copy(genres = (genres + newGenres).distinct(), moods = (moods + newMoods.filter { it in SortPrompt.MOODS }).distinct())
 
     /** Adds what is typed in the genre field. Genres are lowercase, as the AI writes them. */
     fun withTypedGenres(): TagDraft {
@@ -101,7 +110,14 @@ fun EditTagsScreen(library: LibraryViewModel, add: AddMusicViewModel, songId: Lo
                 SmallCover(song.id.toInt(), song.artist, song.videoId)
                 RowText(song.title, song.detail(), Modifier.weight(1f).padding(start = 12.dp))
             }
-            TagPicker(shown, libraryGenres) { draft = it }
+            TagPicker(
+                shown,
+                libraryGenres,
+                { draft = it },
+                onWrite = { add.writeTags(song.title, song.artist, song.album.orEmpty()) { genres, moods -> draft = (draft ?: shown).merged(genres, moods) } },
+                writing = add.writingTags,
+                problem = add.tagProblem,
+            )
         }
         val saved = stringResource(R.string.tags_saved, song.title)
         val tags = shown.toTags(old)
@@ -117,7 +133,22 @@ fun EditTagsScreen(library: LibraryViewModel, add: AddMusicViewModel, songId: Lo
 
 /** Fields for genres, which can be anything, and moods, which come from the AI's list. */
 @Composable
-fun TagPicker(draft: TagDraft, libraryGenres: List<String>, onChange: (TagDraft) -> Unit) {
+fun TagPicker(
+    draft: TagDraft,
+    libraryGenres: List<String>,
+    onChange: (TagDraft) -> Unit,
+    /** Lets the AI write the tags; null leaves the button out. */
+    onWrite: (() -> Unit)? = null,
+    writing: Boolean = false,
+    problem: String? = null,
+) {
+    if (onWrite != null) {
+        FilledTonalButton(onWrite, enabled = !writing, contentPadding = PaddingValues(start = 16.dp, end = 20.dp)) {
+            if (writing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Spark, null, Modifier.size(18.dp))
+            Text(stringResource(if (writing) R.string.writing_tags else R.string.write_tags_ai), Modifier.padding(start = 8.dp))
+        }
+        if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    }
     Heading(R.string.genres)
     OutlinedTextField(
         draft.genreInput,

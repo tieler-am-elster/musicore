@@ -20,7 +20,22 @@ data class FoundSong(
     val albumId: String?,
     val year: Int?,
     val durationMs: Long?,
+    /** Where the song stands on its album, when that is known. */
+    val trackNumber: Int? = null,
 )
+
+/** An album with its songs in order, as YouTube Music's album page gives it. */
+data class FoundAlbum(
+    val browseId: String,
+    val title: String,
+    val artist: String,
+    val channelId: String?,
+    val year: Int?,
+    val songs: List<FoundSong>,
+)
+
+/** An album in search results, before its page is read. */
+data class AlbumHit(val browseId: String, val title: String, val details: List<String>)
 
 /**
  * Looks songs up the way YouTube Music's own website does, without an account or a key. The interface
@@ -58,6 +73,17 @@ object YouTubeMusic {
         return Pictures.pick(wanted, parsePictures(request("search", JSONObject().put("query", query).put("params", filter))))
     }
 
+    /** The album that best fits the title and artist, with all its songs; null when YouTube Music has none. */
+    suspend fun findAlbum(title: String, artist: String?): FoundAlbum? {
+        val query = listOfNotNull(artist, title).joinToString(" ")
+        val hits = parseAlbumSearch(request("search", JSONObject().put("query", query).put("params", ALBUMS_ONLY)))
+        val hit = pickAlbum(hits, title, artist) ?: return null
+        return album(hit.browseId)
+    }
+
+    suspend fun album(browseId: String): FoundAlbum? =
+        parseAlbum(request("browse", JSONObject().put("browseId", browseId)), browseId)
+
     /** The song with this ID, or null when YouTube Music doesn't have it. */
     suspend fun song(videoId: String): FoundSong? {
         require(VIDEO_ID.matches(videoId))
@@ -86,6 +112,54 @@ object YouTubeMusic {
     fun parseSearch(text: String): List<FoundSong> = all(text, ROW).mapNotNull { item ->
         song(item.optJSONObject("playlistItemData")?.optString("videoId"), item.column(0), item.column(1))
     }.distinctBy { it.videoId }
+
+    fun parseAlbumSearch(text: String): List<AlbumHit> = all(text, ROW).mapNotNull { item ->
+        val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
+        val title = item.column(0).joinToString("") { it.text }.trim()
+        if (id == null || !id.startsWith("MPRE") || title.isEmpty()) return@mapNotNull null
+        AlbumHit(id, title, item.column(1).map { it.text.trim() })
+    }.distinctBy { it.browseId }
+
+    /** The hit with this title, preferring one by the artist; failing that, the first hit. */
+    fun pickAlbum(hits: List<AlbumHit>, title: String, artist: String?): AlbumHit? {
+        val sameTitle = hits.filter { it.title.equals(title.trim(), ignoreCase = true) }
+        return sameTitle.firstOrNull { hit -> artist != null && hit.details.any { it.equals(artist.trim(), ignoreCase = true) } }
+            ?: sameTitle.firstOrNull() ?: hits.firstOrNull()
+    }
+
+    /** Reads an album page: the header says who made it, the rows are the songs. */
+    fun parseAlbum(text: String, browseId: String): FoundAlbum? {
+        val header = all(text, "musicResponsiveHeaderRenderer").firstOrNull() ?: all(text, "musicDetailHeaderRenderer").firstOrNull() ?: return null
+        val title = header.optJSONObject("title").runs().joinToString("") { it.text }.trim()
+        val strapline = header.optJSONObject("straplineTextOne").runs()
+        val details = strapline + header.optJSONObject("subtitle").runs() + header.optJSONObject("secondSubtitle").runs()
+        val artist = details.firstOrNull { it.link?.startsWith("UC") == true } ?: strapline.firstOrNull()
+        if (title.isEmpty() || artist == null) return null
+        val year = details.firstNotNullOfOrNull { run -> run.text.trim().takeIf { YEAR.matches(it) }?.toInt() }
+        val rows = all(text, ROW).filter { it.optJSONObject("playlistItemData")?.optString("videoId").orEmpty().let(VIDEO_ID::matches) }
+        val songs = rows.mapIndexedNotNull { index, row ->
+            val videoId = row.optJSONObject("playlistItemData")!!.optString("videoId")
+            val name = row.column(0).joinToString("") { it.text }.trim()
+            if (name.isEmpty()) return@mapIndexedNotNull null
+            // On a compilation the rows name their own artists.
+            val own = row.column(1).firstOrNull { it.link?.startsWith("UC") == true }
+            val length = row.optJSONArray("fixedColumns")?.optJSONObject(0)
+                ?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")?.optJSONObject("text").runs().firstOrNull()?.let { duration(it.text) }
+            FoundSong(
+                videoId = videoId,
+                title = name,
+                artist = (own ?: artist).text.trim(),
+                channelId = (own ?: artist).link?.takeIf { it.startsWith("UC") },
+                album = title,
+                albumId = browseId,
+                year = year,
+                durationMs = length,
+                trackNumber = index + 1,
+            )
+        }.distinctBy { it.videoId }
+        if (songs.isEmpty()) return null
+        return FoundAlbum(browseId, title, artist.text.trim(), artist.link?.takeIf { it.startsWith("UC") }, year, songs)
+    }
 
     fun parsePictures(text: String): List<FoundPicture> = all(text, ROW).mapNotNull { item ->
         val pictures = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")

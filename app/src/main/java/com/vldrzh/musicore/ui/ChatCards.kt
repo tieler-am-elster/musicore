@@ -43,6 +43,7 @@ import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.ReplyBlock
+import com.vldrzh.musicore.data.albumKey
 import com.vldrzh.musicore.data.Suggestion
 import com.vldrzh.musicore.youtube.FoundSong
 
@@ -55,6 +56,10 @@ class CardContext(
     val addSong: (Suggestion.Song) -> Unit,
     /** Looks for music from outside the library, so that the user can pick the right songs to add. */
     val find: (Suggestion.Outside) -> Unit,
+    /** Adds every song of an album the library may lack, by the album's title and artist. */
+    val addAlbum: (title: String, artist: String) -> Unit,
+    /** The albums the library has, by [albumKey]. */
+    val albumsInLibrary: Set<String>,
 )
 
 fun Suggestion.Song.toFound() = FoundSong(videoId, title, artist, channelId = null, album = album, albumId = null, year = null, durationMs = durationMs)
@@ -230,7 +235,23 @@ private fun SuggestionActions(suggestion: Suggestion, cards: CardContext, stacke
                 Text(stringResource(if (known) R.string.in_library else R.string.add_to_library), Modifier.padding(start = 8.dp), maxLines = 1)
             }
         }
-        if (suggestion is Suggestion.Outside && !suggestion.isArtist) {
+        val album = when {
+            suggestion is Suggestion.Outside && suggestion.kind == Suggestion.Kind.ALBUM && suggestion.title != null -> suggestion.title to suggestion.artist
+            else -> null
+        }
+        if (album != null) {
+            val known = albumKey(album.first, album.second) in cards.albumsInLibrary
+            Button(
+                { cards.addAlbum(album.first, album.second) },
+                modifier.height(40.dp),
+                enabled = !known,
+                colors = ButtonDefaults.buttonColors(),
+                contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+            ) {
+                Icon(if (known) Icons.Check else Icons.Plus, null, Modifier.size(18.dp))
+                Text(stringResource(if (known) R.string.in_library else R.string.add_album), Modifier.padding(start = 8.dp), maxLines = 1)
+            }
+        } else if (suggestion is Suggestion.Outside && !suggestion.isArtist) {
             Button({ cards.find(suggestion) }, modifier.height(40.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
                 Icon(Icons.Plus, null, Modifier.size(18.dp))
                 Text(stringResource(R.string.add_to_library), Modifier.padding(start = 8.dp), maxLines = 1)
