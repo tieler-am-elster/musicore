@@ -256,7 +256,6 @@ private fun PlaybackPage(library: LibraryViewModel, settings: AppSettingsViewMod
         switch(stringResource(R.string.search_fallback), stringResource(R.string.search_fallback_note), settings.searchFallback.value, settings.searchFallback::set)
         info(Icons.Info, stringResource(R.string.other_player_title), stringResource(R.string.other_player_note))
     }
-    SettingsGroup(null) { info(Icons.Info, stringResource(R.string.not_active), stringResource(R.string.not_active_playback_note)) }
 }
 
 @Composable
