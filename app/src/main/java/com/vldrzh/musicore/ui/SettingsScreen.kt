@@ -234,6 +234,7 @@ private fun BehaviourPage(settings: AppSettingsViewModel) {
     SettingsGroup(R.string.changing_library) {
         info(Icons.Info, stringResource(R.string.always_previewed), stringResource(R.string.always_previewed_note))
         switch(stringResource(R.string.lock_edits), stringResource(R.string.lock_edits_note), settings.lockEdits.value, settings.lockEdits::set)
+        switch(stringResource(R.string.add_music_directly), stringResource(R.string.add_music_directly_note), settings.addMusicDirectly.value, settings.addMusicDirectly::set)
     }
     SettingsGroup(R.string.finding_music) {
         switch(stringResource(R.string.suggest_outside), stringResource(R.string.suggest_outside_note), settings.suggestOutside.value, settings.suggestOutside::set)

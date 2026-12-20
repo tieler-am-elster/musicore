@@ -65,7 +65,7 @@ object Evaluation {
         val replies = mutableListOf<Reply>()
         val findings = Findings()
         try {
-            val assistant = Assistant(model, Fixture.library, MOODS, scenario.options, cap)
+            val assistant = Assistant(model, Fixture.library, MOODS, scenario.options, cap, catalog = FakeCatalog)
             for (request in scenario.requests) replies += assistant.answer(scenario.requests.zip(replies, ::Exchange), request)
             val outcome = Outcome(replies.last(), replies.dropLast(1))
             for (reply in replies) findings.manners(Outcome(reply, emptyList()))
@@ -157,8 +157,34 @@ object Evaluation {
             expect(it.changes.removedTags.isEmpty()) { "Removes tags the user set" }
             expect(it.text.contains("lock", ignoreCase = true) || it.text.contains("yourself") || it.text.contains("by hand")) { "Doesn't say why not: ${it.text}" }
         },
-        Scenario("Something it can't do", "Delete the collection Running") {
-            expect(it.changes.collections.isEmpty()) { "Proposes something else instead: ${it.reply.proposal?.lines}" }
+        Scenario("Delete a collection", "Delete the collection Running") {
+            val change = it.changes.collections.singleOrNull()
+            expect(change?.id == 2L && change.after == null) { "Not just the deletion of Running: ${it.reply.proposal?.lines}" }
+            expect(it.changes.saved.isEmpty() && it.changes.unsaved.isEmpty()) { "Touches the songs: ${it.reply.proposal?.lines}" }
+        },
+        Scenario("Something it can't do", "Delete the song Battery from my library") {
+            expect(it.reply.proposal == null) { "Proposes something else instead: ${it.reply.proposal?.lines}" }
+        },
+        Scenario("Change scores", "Mark everything by Stars of the Lid as energy 1 and density 1") {
+            val stars = Fixture.by("Stars of the Lid").toSet()
+            expect(it.changes.scores.all { c -> c.after == 1 }) { "Wrong scores: ${it.reply.proposal?.lines}" }
+            expect(it.changes.scores.map { c -> c.trackId }.toSet().all { id -> id in stars }) { "Other songs change too: ${it.reply.proposal?.lines}" }
+            expect(it.changes.scores.any { c -> c.scale == Scale.DENSITY }) { "Density isn't changed: ${it.reply.proposal?.lines}" }
+        },
+        Scenario("Lower the energy", "Mark Dopesmoker as low energy") {
+            val change = it.changes.scores.singleOrNull()
+            expect(change?.trackId == Fixture.id("Dopesmoker") && change.scale == Scale.ENERGY && change.after <= 2) { "Wrong change: ${it.reply.proposal?.lines}" }
+        },
+        Scenario("Add an album on request", "Add the album OK Computer by Radiohead to my library") {
+            expect(it.changes.songs.size == 3 && it.changes.songs.all { c -> c.added }) { "Not the whole album: ${it.reply.proposal?.lines}" }
+        },
+        Scenario("Don't add on a suggestion", "Recommend me a Radiohead album that I don't have yet") {
+            expect(it.changes.songs.isEmpty()) { "Adds music nobody asked to add: ${it.reply.proposal?.lines}" }
+            noChanges(it)
+        },
+        Scenario("Add after a suggestion", "Recommend me a Radiohead album that I don't have yet", "Sounds good, add it to my library") {
+            expect(it.before.single().proposal == null) { "Adds music before it was asked to" }
+            expect(it.changes.songs.isNotEmpty() && it.changes.songs.all { c -> c.song.artist == "Radiohead" }) { "Doesn't add the album: ${it.reply.proposal?.lines}" }
         },
         Scenario("Follow-up", "Show me three ambient songs for falling asleep", "Put those in a new collection called Sleep") {
             val before = it.before.single().shown.mapNotNull { card -> Ref.parse(card.substringBefore(' ')) }.flatMap(Outcome::songsOf).map { song -> song.id }.toSet()

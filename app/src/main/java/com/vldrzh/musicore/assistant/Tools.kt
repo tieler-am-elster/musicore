@@ -2,6 +2,8 @@ package com.vldrzh.musicore.assistant
 
 import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.data.Track
+import com.vldrzh.musicore.youtube.FoundSong
+import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,10 +40,19 @@ data class AssistantOptions(
  * The tools of one answer. Remembers every ID it handed out, because the model may only use those:
  * an ID that happens to exist but that the model made up would point at the wrong music.
  */
-class Tools(private val library: Library, private val moods: List<String>, private val options: AssistantOptions, seen: Collection<String>) {
+class Tools(
+    private val library: Library,
+    private val moods: List<String>,
+    private val options: AssistantOptions,
+    seen: Collection<String>,
+    /** The user's message that is being answered. Adding music has to be asked for in it. */
+    private val request: String = "",
+    private val catalog: Catalog? = null,
+) {
     private val seen = seen.toHashSet().apply { library.collections.keys.forEach { add("c$it") } }
     private var changes: List<JsonObject> = emptyList()
     private var saves: List<JsonObject> = emptyList()
+    private var music: List<Pair<String, List<FoundSong>>> = emptyList()
 
     /** What was searched for, for the line under the answer. */
     val searches = LinkedHashSet<String>()
@@ -58,12 +69,13 @@ class Tools(private val library: Library, private val moods: List<String>, priva
     }
 
     /** Runs a tool and returns what the model gets to read. Throws [ChangeException] with what is wrong with the call. */
-    fun run(name: String, args: JsonObject): JsonObject = when (name) {
+    suspend fun run(name: String, args: JsonObject): JsonObject = when (name) {
         SEARCH -> search(args)
         GET_COLLECTION -> collection(args)
         GET_ITEM -> item(args)
         PROPOSE -> propose(args)
         SAVE -> save(args)
+        ADD_MUSIC -> addMusic(args)
         else -> throw ChangeException("There is no tool called \"$name\".")
     }
 
@@ -174,12 +186,39 @@ class Tools(private val library: Library, private val moods: List<String>, priva
 
     private fun propose(args: JsonObject): JsonObject {
         val operations = args.objects("operations").ifEmpty { throw ChangeException("\"operations\" has to be a list with at least one operation.") }
-        return preview(operations, saves).also { changes = operations }
+        return preview(operations, saves, music).also { changes = operations }
     }
 
-    private fun save(args: JsonObject): JsonObject = preview(changes, listOf(args)).also { saves = listOf(args) }
+    private fun save(args: JsonObject): JsonObject = preview(changes, listOf(args), music).also { saves = listOf(args) }
 
-    private fun preview(changes: List<JsonObject>, saves: List<JsonObject>): JsonObject {
+    /** Looks the music up on YouTube Music and previews bringing it into the library. Only for music the user asked to add. */
+    private suspend fun addMusic(args: JsonObject): JsonObject {
+        val quote = Library.fold(args.text("user_words") ?: throw ChangeException("\"user_words\" is missing: quote the words of the user's message in which they ask to add music to the library."))
+        if (quote.isEmpty() || quote !in Library.fold(request)) {
+            throw ChangeException("\"user_words\" isn't a quote of the user's latest message. Add music to the library only when the user asks for it in that message. Otherwise suggest it in your reply and let them ask.")
+        }
+        val source = catalog ?: throw ChangeException("Adding music from outside the library isn't available right now.")
+        val wanted = args.objects("music").take(MAX_ADDED).ifEmpty { throw ChangeException("\"music\" has to list at least one song or album.") }
+        val found = mutableListOf<Pair<String, List<FoundSong>>>()
+        val missing = mutableListOf<String>()
+        for (item in wanted) {
+            val artist = item.text("artist")
+            val title = item.text("title")
+            val album = item.text("kind") == "album"
+            if (title == null || artist == null && !album) throw ChangeException("Each item needs a \"title\" and an \"artist\".")
+            val label = if (artist == null) title else "$title by $artist"
+            val songs = try {
+                if (album) source.album(title, artist)?.songs else source.song(title, artist!!)?.let { listOf(it) }
+            } catch (e: IOException) {
+                throw ChangeException("YouTube Music couldn't be reached, so nothing can be added now. Tell the user.")
+            }
+            if (songs.isNullOrEmpty()) missing += label else found += label to songs
+        }
+        if (missing.isNotEmpty()) throw ChangeException("YouTube Music has no match for: ${missing.joinToString("; ")}. Check the names, or tell the user.")
+        return preview(changes, saves, found).also { music = found }
+    }
+
+    private fun preview(changes: List<JsonObject>, saves: List<JsonObject>, music: List<Pair<String, List<FoundSong>>>): JsonObject {
         val planner = Planner(library, moods, options.lockEdits)
         val problems = mutableListOf<String>()
         fun attempt(name: String, step: () -> Unit) = try {
@@ -189,6 +228,7 @@ class Tools(private val library: Library, private val moods: List<String>, priva
         }
         changes.forEachIndexed { index, operation -> attempt("Operation ${index + 1}") { apply(planner, operation) } }
         for (request in saves) attempt("Saving") { planner.save(songs(request)) }
+        for ((what, songs) in music) attempt("Adding $what") { planner.addToLibrary(what, songs) }
         if (problems.isNotEmpty()) throw ChangeException("Nothing was proposed. " + problems.joinToString(" "))
         val made = planner.proposal()
         if (made.changes.isEmpty) throw ChangeException("Nothing was proposed: together these operations change nothing.")
@@ -207,6 +247,12 @@ class Tools(private val library: Library, private val moods: List<String>, priva
             "rename_collection" -> planner.rename(need("collection"), need("name"))
             "add_songs" -> planner.add(need("collection"), songs(args))
             "remove_songs" -> planner.remove(need("collection"), songs(args))
+            "delete_collection" -> planner.delete(need("collection"))
+            "set_score" -> planner.score(
+                Scale.entries.find { it.key == need("scale").lowercase() } ?: throw ChangeException("\"scale\" is one of ${Scale.entries.joinToString(", ") { it.key }}."),
+                args.int("value") ?: throw ChangeException("\"value\" is missing: a whole number from 1 to 5."),
+                songs(args),
+            )
             "move_songs" -> planner.move(need("collection"), need("to"), songs(args))
             "reorder_songs" -> planner.order(need("collection"), songs(args))
             "add_tag" -> planner.addTag(kind(), need("name"), songs(args))
@@ -287,6 +333,7 @@ class Tools(private val library: Library, private val moods: List<String>, priva
         const val GET_ITEM = "get_item"
         const val PROPOSE = "propose_changes"
         const val SAVE = "save_song"
+        const val ADD_MUSIC = "add_to_library"
         const val REPLY = "reply"
 
         /** Tools whose result the model has to read before it can answer. */
@@ -295,6 +342,7 @@ class Tools(private val library: Library, private val moods: List<String>, priva
         private const val DEFAULT_LIMIT = 20
         private const val MAX_LIMIT = 50
         private const val SHOWN_TAGS = 4
+        private const val MAX_ADDED = 10
 
         internal fun strings(items: List<String>) = JsonArray(items.map(::JsonPrimitive))
     }

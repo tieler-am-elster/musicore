@@ -2,6 +2,7 @@ package com.vldrzh.musicore.assistant
 
 import com.vldrzh.musicore.data.Origin
 import com.vldrzh.musicore.data.TagKind
+import com.vldrzh.musicore.youtube.FoundSong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,6 +14,12 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 data class CollectionState(val name: String, val songs: List<Long>)
+
+/** One scale of one song going from [before] to [after]. */
+data class ScoreChange(val trackId: Long, val scale: Scale, val before: Int, val after: Int)
+
+/** A song that comes into the library ([added], with the [trackId] it got once it was) or goes out of it again. */
+data class SongChange(val song: FoundSong, val trackId: Long?, val added: Boolean)
 
 /** [before] is null for a new collection, whose [id] is null until it is made; [after] is null when it goes away. */
 data class CollectionChange(val id: Long?, val before: CollectionState?, val after: CollectionState?)
@@ -28,16 +35,22 @@ data class ChangeSet(
     /** Songs that get a heart, and songs that lose it. */
     val saved: List<Long> = emptyList(),
     val unsaved: List<Long> = emptyList(),
+    val scores: List<ScoreChange> = emptyList(),
+    val songs: List<SongChange> = emptyList(),
 ) {
     val isEmpty: Boolean get() = this == ChangeSet()
 
-    fun inverse() = ChangeSet(collections.map { CollectionChange(it.id, it.after, it.before) }, removedTags, addedTags, unsaved, saved)
+    fun inverse() = ChangeSet(collections.map { CollectionChange(it.id, it.after, it.before) }, removedTags, addedTags, unsaved, saved,
+        scores.map { it.copy(before = it.after, after = it.before) }, songs.map { it.copy(added = !it.added) })
 
     /** The same change, ready to be applied again after it was undone: what it made is gone and will be made anew. */
-    fun again() = copy(collections = collections.map { if (it.before == null) it.copy(id = null) else it })
+    fun again() = copy(
+        collections = collections.map { if (it.before == null) it.copy(id = null) else it },
+        songs = songs.map { if (it.added) it.copy(trackId = null) else it },
+    )
 }
 
-enum class ChangeKind { NEW, RENAME, ADD, REMOVE, MOVE, ORDER, TAG, SAVE }
+enum class ChangeKind { NEW, RENAME, ADD, REMOVE, MOVE, ORDER, TAG, SAVE, DELETE, SCORE, LIBRARY }
 
 /** One line of the preview. */
 data class ChangeLine(val kind: ChangeKind, val title: String, val detail: String)
@@ -62,6 +75,12 @@ data class Proposal(val lines: List<ChangeLine>, val changes: ChangeSet, val sta
         put("removedTags", tags(changes.removedTags))
         put("saved", ids(changes.saved))
         put("unsaved", ids(changes.unsaved))
+        put("scores", buildJsonArray {
+            for (c in changes.scores) add(buildJsonObject { put("song", c.trackId); put("scale", c.scale.key); put("before", c.before); put("after", c.after) })
+        })
+        put("songs", buildJsonArray {
+            for (c in changes.songs) add(buildJsonObject { put("song", c.song.json()); put("id", c.trackId); put("added", c.added) })
+        })
     }.toString()
 
     companion object {
@@ -76,6 +95,8 @@ data class Proposal(val lines: List<ChangeLine>, val changes: ChangeSet, val sta
                     json.objects("removedTags").map { it.tag() },
                     json.longs("saved"),
                     json.longs("unsaved"),
+                    json.objects("scores").map { ScoreChange(it.long("song")!!, Scale.valueOf(it.text("scale")!!.uppercase()), it.int("before")!!, it.int("after")!!) },
+                    json.objects("songs").map { SongChange(it.child("song")!!.found(), it.long("id"), it.flag("added")!!) },
                 ),
                 ProposalStatus.valueOf(json.text("status")!!),
             )
@@ -84,6 +105,15 @@ data class Proposal(val lines: List<ChangeLine>, val changes: ChangeSet, val sta
         } catch (_: NullPointerException) {
             null
         }
+
+        private fun FoundSong.json() = buildJsonObject {
+            put("videoId", videoId); put("title", title); put("artist", artist); put("channelId", channelId); put("album", album)
+            put("albumId", albumId); put("year", year); put("durationMs", durationMs); put("trackNumber", trackNumber)
+        }
+
+        private fun JsonObject.found() = FoundSong(
+            text("videoId")!!, text("title")!!, text("artist")!!, text("channelId"), text("album"), text("albumId"), int("year"), long("durationMs"), int("trackNumber"),
+        )
 
         private fun CollectionState.json() = buildJsonObject { put("name", name); put("songs", ids(songs)) }
         private fun JsonObject.state() = CollectionState(text("name").orEmpty(), longs("songs"))
@@ -113,6 +143,9 @@ class Planner(private val library: Library, private val moods: List<String>, pri
     private val places = library.collections.map { (id, state) -> Place(id, state) }.toMutableList()
     private val tags = HashMap<Long, List<TagRow>>()
     private val saved = LinkedHashSet<Long>()
+    private val gone = mutableListOf<Place>()
+    private val scores = LinkedHashMap<Pair<Long, Scale>, ScoreChange>()
+    private val arrivals = LinkedHashMap<String, FoundSong>()
     private val lines = mutableListOf<ChangeLine>()
 
     fun create(name: String, songs: List<Long>) {
@@ -128,6 +161,41 @@ class Planner(private val library: Library, private val moods: List<String>, pri
         if (clean == old) throw ChangeException("It is already called \"$clean\".")
         place.state = place.state.copy(name = clean)
         lines += ChangeLine(ChangeKind.RENAME, "Rename collection", "$old → $clean")
+    }
+
+    /** The songs stay in the library; only the collection goes. */
+    fun delete(collection: String) {
+        val place = place(collection)
+        places -= place
+        // One that this proposal made itself never existed, so there is nothing to delete.
+        if (place.id != null) gone += place
+        lines += ChangeLine(ChangeKind.DELETE, "Delete collection: ${place.state.name}", "${count(place.state.songs)}. They stay in your library.")
+    }
+
+    /** Gives [songs] the score [value] on [scale]. Songs that haven't been sorted have no scores to change. */
+    fun score(scale: Scale, value: Int, songs: List<Long>) {
+        if (value !in 1..5) throw ChangeException("A score is from 1 to 5.")
+        val sorted = songs.distinct().filter { library.profiles.containsKey(it) }
+        if (sorted.isEmpty()) throw ChangeException("None of these songs has been sorted yet, so it has no scores to change.")
+        val changed = sorted.filter { id -> (scores[id to scale]?.after ?: scale.of(library.profiles.getValue(id))) != value }
+        if (changed.isEmpty()) throw ChangeException("All of these songs already have ${scale.key} $value.")
+        for (id in changed) {
+            val first = scores[id to scale]?.before ?: scale.of(library.profiles.getValue(id))
+            if (first == value) scores -= id to scale else scores[id to scale] = ScoreChange(id, scale, first, value)
+        }
+        val skipped = songs.distinct().size - sorted.size
+        val note = if (skipped > 0) ". $skipped not sorted yet, left as they are" else ""
+        lines += ChangeLine(ChangeKind.SCORE, "Set ${scale.key} to $value", describe(changed) + note)
+    }
+
+    /** Brings [found] into the library. Songs that are there already are left out; if all are, nothing is proposed. */
+    fun addToLibrary(what: String, found: List<FoundSong>) {
+        val have = library.songs.values.map { it.videoId }.toSet()
+        val new = found.filter { it.videoId !in have && it.videoId !in arrivals }
+        if (new.isEmpty()) throw ChangeException("$what is in the library already.")
+        new.forEach { arrivals[it.videoId] = it }
+        val detail = if (new.size == 1) "${new.single().title} by ${new.single().artist}" else "${count(new.map { 0L })} by ${new.map { it.artist }.distinct().take(SHOWN_ARTISTS).joinToString(", ")}"
+        lines += ChangeLine(ChangeKind.LIBRARY, "Add to your library: $what", detail)
     }
 
     fun add(collection: String, songs: List<Long>) {
@@ -201,10 +269,10 @@ class Planner(private val library: Library, private val moods: List<String>, pri
         val collections = places.mapNotNull { place ->
             val before = place.id?.let(library.collections::get)
             if (before == place.state) null else CollectionChange(place.id, before, place.state)
-        }
+        } + gone.map { CollectionChange(it.id, library.collections[it.id], null) }
         val before = tags.keys.flatMap { library.tags[it].orEmpty() }.toSet()
         val after = tags.values.flatten().toSet()
-        return Proposal(lines.toList(), ChangeSet(collections, (after - before).toList(), (before - after).toList(), saved.toList()))
+        return Proposal(lines.toList(), ChangeSet(collections, (after - before).toList(), (before - after).toList(), saved.toList(), scores = scores.values.toList(), songs = arrivals.values.map { SongChange(it, null, true) }))
     }
 
     private fun tagsOf(song: Long) = tags[song] ?: library.tags[song].orEmpty()
