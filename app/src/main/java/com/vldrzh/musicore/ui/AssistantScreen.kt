@@ -262,9 +262,9 @@ private fun Unanswered(problem: String?, onRetry: () -> Unit, actions: AppAction
 
 private val ChangeKind.icon: ImageVector
     get() = when (this) {
-        ChangeKind.NEW, ChangeKind.ADD -> Icons.Plus
-        ChangeKind.RENAME, ChangeKind.TAG -> Icons.Edit
-        ChangeKind.REMOVE -> Icons.Close
+        ChangeKind.NEW, ChangeKind.ADD, ChangeKind.LIBRARY -> Icons.Plus
+        ChangeKind.RENAME, ChangeKind.TAG, ChangeKind.SCORE -> Icons.Edit
+        ChangeKind.REMOVE, ChangeKind.DELETE -> Icons.Close
         ChangeKind.MOVE, ChangeKind.ORDER -> Icons.Move
         ChangeKind.SAVE -> Icons.Heart
     }

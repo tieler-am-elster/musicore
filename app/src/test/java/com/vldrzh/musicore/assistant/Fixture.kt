@@ -8,6 +8,8 @@ import com.vldrzh.musicore.data.PlaylistTrack
 import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.data.Track
 import com.vldrzh.musicore.data.TrackProfile
+import com.vldrzh.musicore.youtube.FoundAlbum
+import com.vldrzh.musicore.youtube.FoundSong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
@@ -146,4 +148,21 @@ class ScriptedModel(vararg turns: ModelTurn) : ChatService {
 
     /** The result of the last tool call that the model got to read before call number [call]. */
     fun result(call: Int): JsonObject = json(sent[call].last { it.text("role") == "tool" }.text("content")!!)
+}
+
+/** The music that "YouTube Music" has in tests and evaluations: two albums, and no song that is already in the library. */
+object FakeCatalog : Catalog {
+    private fun song(n: Int, title: String, album: String, artist: String) =
+        FoundSong("ok%08d".format(n), title, artist, "UC$artist".replace(" ", ""), album, "MPRE$album".replace(" ", ""), 1997, 240_000, n)
+
+    val OK_COMPUTER = FoundAlbum(
+        "MPREOKComputer", "OK Computer", "Radiohead", "UCRadiohead", 1997,
+        listOf(song(1, "Airbag", "OK Computer", "Radiohead"), song(2, "Paranoid Android", "OK Computer", "Radiohead"), song(3, "Karma Police", "OK Computer", "Radiohead")),
+    )
+
+    override suspend fun song(title: String, artist: String): FoundSong? =
+        OK_COMPUTER.songs.find { it.title.equals(title, ignoreCase = true) && it.artist.equals(artist, ignoreCase = true) }
+
+    override suspend fun album(title: String, artist: String?): FoundAlbum? =
+        OK_COMPUTER.takeIf { it.title.equals(title, ignoreCase = true) && (artist == null || it.artist.equals(artist, ignoreCase = true)) }
 }

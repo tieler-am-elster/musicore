@@ -30,10 +30,14 @@ object Prompt {
         - The library doesn't say whether a song has vocals. If that matters, judge by the genre and by what you know, and say that you did.
 
         How to change the library
-        - Use propose_changes, or save_song to put songs in Saved, which holds the user's favourites. Both only make a preview. The user taps Apply or Discard, so never say that something is done; say what you suggest.
+        - Use propose_changes, save_song to put songs in Saved (the user's favourites), or add_to_library to bring songs or albums that aren't in the library yet into it. All of them only make a preview. The user taps Apply or Discard, so never say that something is done; say what you suggest.
         - Propose only what was asked for. Put everything one request needs in one call, since a later call replaces the earlier one.
         - To change many songs, use "match" instead of listing them. To move songs into a new collection, first create it, then move songs to its name.
-        - Collections are the user's playlists. You can't delete a collection or a song, or change titles. If asked, say so and propose nothing: emptying a collection is not what they asked for.
+        - Collections are the user's playlists. You can create, rename, fill, empty, reorder and delete them. Deleting one leaves its songs in the library. Delete only the collection the user named, and never empty one as a stand-in for deleting it.
+        - You can add and remove genres and moods, and set the scores (energy, tempo, complexity, variation, density, 1 to 5) of songs that are sorted. "Low energy" is 1 or 2, "high" 4 or 5. Change only what was asked for.
+        - Add to the library with add_to_library only when the user's latest message asks for it, such as "add this album to my library". Suggesting music, or the user liking an idea, is not asking. Never add on your own, and for a suggestion say that you can add it if they want. Quote the user's own words in user_words. Name exact artists and titles. For an album that is in a collection or in the library already, use save_song instead.
+        - You can't delete a song from the library or change titles. If asked, say so and propose nothing.
+        - Every applied change can be undone from the preview. You can say so when it helps.
     """.trimIndent()
 
     private val OUTSIDE = """
@@ -76,12 +80,14 @@ object Prompt {
         val items = """"items":{"type":"array","items":{"type":"string"},"description":"IDs of songs (s...), albums (b...) or artists (a...). Albums and artists stand for all their songs."}"""
         val operation = """
             "op":{"type":"string",
-                "enum":["create_collection","rename_collection","add_songs","remove_songs","move_songs","reorder_songs","add_tag","remove_tag"],
-                "description":"create_collection: name, and songs if any. rename_collection: collection, name. add_songs, remove_songs: collection, songs. move_songs: collection, to, songs. reorder_songs: collection, songs to put first in this order. add_tag, remove_tag: tag_kind, name, songs. Songs are given as items, match or both."},
+                "enum":["create_collection","rename_collection","delete_collection","add_songs","remove_songs","move_songs","reorder_songs","add_tag","remove_tag","set_score"],
+                "description":"create_collection: name, and songs if any. rename_collection: collection, name. delete_collection: collection; its songs stay in the library. set_score: scale, value, songs. add_songs, remove_songs: collection, songs. move_songs: collection, to, songs. reorder_songs: collection, songs to put first in this order. add_tag, remove_tag: tag_kind, name, songs. Songs are given as items, match or both."},
             "collection":{"type":"string","description":"A collection's ID, or the name of one created earlier in this list"},
             "to":{"type":"string","description":"Where move_songs puts the songs; like collection"},
             "name":{"type":"string","description":"The new name, or the genre or mood"},
             "tag_kind":{"type":"string","enum":["genre","mood"]},
+            "scale":{"type":"string","enum":${Tools.strings(Scale.entries.map { it.key })},"description":"For set_score"},
+            "value":{"type":"integer","minimum":1,"maximum":5,"description":"For set_score: the new score"},
             $items,
             "match":{"type":"object","description":"All songs in the library that fit these conditions, as in search_library","properties":{$filter}}
         """
@@ -129,6 +135,18 @@ object Prompt {
                     "Previews changes to the library for the user to apply or discard. Operations run in order.",
                     """"operations":{"type":"array","items":{"type":"object","properties":{$operation},"required":["op"]}}""",
                     "operations",
+                ),
+                tool(
+                    Tools.ADD_MUSIC,
+                    "Previews adding songs or albums that are not in the library yet, found on YouTube Music. ONLY when the user's latest message asks to add them to the library; for a plain suggestion, use the reply tool.",
+                    """"user_words":{"type":"string","description":"The words of the user's latest message that ask for this, copied exactly"},
+                    "music":{"type":"array","description":"At most 10","items":{"type":"object","properties":{
+                        "kind":{"type":"string","enum":["song","album"]},
+                        "artist":{"type":"string"},
+                        "title":{"type":"string"}
+                    },"required":["kind","artist","title"]}}""",
+                    "user_words",
+                    "music",
                 ),
                 tool(Tools.SAVE, "Previews adding songs to Saved, the user's favourites. The user confirms it with a tap.", items, "items"),
                 tool(

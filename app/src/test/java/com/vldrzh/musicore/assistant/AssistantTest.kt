@@ -223,11 +223,11 @@ class AssistantTest {
         assertTrue(prompt.contains("post-rock (5)"))
         assertFalse(prompt.contains("Mladić"))
         assertTrue("${prompt.length} characters", prompt.length < 9_000)
-        assertEquals(6, Prompt.tools(MOODS, AssistantOptions()).size)
+        assertEquals(7, Prompt.tools(MOODS, AssistantOptions()).size)
     }
 
     @Test
-    fun readingToolsDescribeItems() {
+    fun readingToolsDescribeItems() = runBlocking {
         val tools = Tools(library, MOODS, AssistantOptions(), emptyList())
         val albums = tools.run("search_library", json("""{"kind":"albums","genres":["drone"],"limit":1}"""))
         assertEquals(2, albums.int("found"))
