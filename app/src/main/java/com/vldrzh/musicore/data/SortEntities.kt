@@ -1,5 +1,6 @@
 package com.vldrzh.musicore.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -57,4 +58,8 @@ data class TrackProfile(
     /** False when the model said it doesn't know this song and judged by the artist or title. */
     val certain: Boolean,
     val origin: String,
+    /** 1 for the first scoring, 2 once the song was scored again with the web research on its artist and album. */
+    @ColumnInfo(defaultValue = "1") val pass: Int = 1,
+    /** The model that wrote the scores; empty when it wasn't recorded. */
+    @ColumnInfo(defaultValue = "''") val model: String = "",
 )

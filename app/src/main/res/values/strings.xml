@@ -34,5 +34,9 @@
     <string name="research_offer_text">%1$s will search the web, review sites first, for each artist and album, using its name and up to three of its song titles. Estimated cost: %2$s. The run stops at %3$s.</string>
     <string name="nothing_to_research">Nothing to research: no artist or album has songs the model was unsure about.</string>
     <string name="confidence">Style: %1$s, dynamics: %2$s</string>
+    <string name="rescore_songs">Re-score %1$d unsure songs</string>
+    <string name="rescore_offer_title">Re-score %1$d unsure songs?</string>
+    <string name="rescore_offer_text">%1$s will get these songs\' titles, artists, albums and years, plus what the web research found about their artists and albums. Estimated cost: %2$s. The run stops at %3$s. Scores you edited yourself are never changed.</string>
+    <string name="nothing_to_rescore">Nothing to re-score: no song is left that the model was unsure about.</string>
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

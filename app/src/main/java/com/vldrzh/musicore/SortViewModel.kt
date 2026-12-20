@@ -22,7 +22,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What the user is asked to approve before a run that costs money. [items] are songs or artists. */
-data class SortOffer(val items: Int, val estimate: Double, val cap: Double, val model: String, val research: Boolean = false)
+data class SortOffer(
+    val items: Int,
+    val estimate: Double,
+    val cap: Double,
+    val model: String,
+    val research: Boolean = false,
+    val rescore: Boolean = false,
+)
 
 data class SortRun(val active: Boolean, val sorted: Int, val total: Int, val spent: Double, val capReached: Boolean, val error: String?)
 
@@ -33,6 +40,7 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     private val researchDao = database.researchDao()
 
     val sortedCount = dao.sortedCount()
+    val unsureCount = dao.unsureCount()
     val examples = dao.examples(limit = 5)
     val researchedCount = researchDao.profileCount()
     val researched = researchDao.researched()
@@ -71,11 +79,13 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     /** Saves the settings, checks the key and works out the cost. Nothing is sent to the model yet. */
-    fun prepare() = prepare(research = false)
+    fun prepare() = prepare(research = false, rescore = false)
 
-    fun prepareResearch() = prepare(research = true)
+    fun prepareResearch() = prepare(research = true, rescore = false)
 
-    private fun prepare(research: Boolean) {
+    fun prepareRescore() = prepare(research = false, rescore = true)
+
+    private fun prepare(research: Boolean, rescore: Boolean) {
         if (checking) return
         val app = getApplication<Application>()
         val cap = capInput.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
@@ -105,6 +115,14 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         SortOffer(items, items * LibraryResearcher.ESTIMATE_PER_ITEM, cap, settings.model, research = true)
                     }
+                } else if (rescore) {
+                    val songs = dao.toRescore().size
+                    if (songs == 0) {
+                        problem = app.getString(R.string.nothing_to_rescore)
+                        null
+                    } else {
+                        SortOffer(songs, SongSorter.estimate(songs, client.price(), rescore = true), cap, settings.model, rescore = true)
+                    }
                 } else {
                     val songs = dao.unsorted().size
                     SortOffer(songs, SongSorter.estimate(songs, client.price()), cap, settings.model)
@@ -120,7 +138,11 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     fun accept() {
         val accepted = offer
         offer = null
-        if (accepted?.research == true) ResearchWorker.start(getApplication()) else SortWorker.start(getApplication())
+        when {
+            accepted == null -> Unit
+            accepted.research -> ResearchWorker.start(getApplication())
+            else -> SortWorker.start(getApplication(), rescore = accepted.rescore)
+        }
     }
 
     fun decline() {

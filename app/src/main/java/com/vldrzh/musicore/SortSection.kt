@@ -29,6 +29,7 @@ import java.util.Locale
 @Composable
 fun SortSection(model: SortViewModel, tracks: Int) {
     val sorted by model.sortedCount.collectAsState(initial = 0)
+    val unsure by model.unsureCount.collectAsState(initial = 0)
     val examples by model.examples.collectAsState(initial = emptyList())
     val researchedCount by model.researchedCount.collectAsState(initial = 0)
     val researchedAlbumCount by model.researchedAlbumCount.collectAsState(initial = 0)
@@ -50,7 +51,7 @@ fun SortSection(model: SortViewModel, tracks: Int) {
         } else if (researchRun?.active == true) {
             Progress(researchRun, R.string.research_progress, model::stopResearch)
         } else {
-            SortForm(model, canSort = sorted < tracks)
+            SortForm(model, canSort = sorted < tracks, unsure = unsure)
         }
         if (sortRun != null && !sortRun.active) {
             Outcome(sortRun, R.string.sort_capped, R.string.sort_ended)
@@ -66,8 +67,16 @@ fun SortSection(model: SortViewModel, tracks: Int) {
     }
 
     model.offer?.let { offer ->
-        val title = if (offer.research) R.string.research_offer_title else R.string.offer_title
-        val text = if (offer.research) R.string.research_offer_text else R.string.offer_text
+        val title = when {
+            offer.research -> R.string.research_offer_title
+            offer.rescore -> R.string.rescore_offer_title
+            else -> R.string.offer_title
+        }
+        val text = when {
+            offer.research -> R.string.research_offer_text
+            offer.rescore -> R.string.rescore_offer_text
+            else -> R.string.offer_text
+        }
         AlertDialog(
             onDismissRequest = model::decline,
             title = { Text(stringResource(title, offer.items)) },
@@ -96,7 +105,7 @@ private fun Outcome(run: SortRun, capped: Int, ended: Int) {
 }
 
 @Composable
-private fun SortForm(model: SortViewModel, canSort: Boolean) {
+private fun SortForm(model: SortViewModel, canSort: Boolean, unsure: Int) {
     OutlinedTextField(
         value = model.keyInput,
         onValueChange = { model.keyInput = it },
@@ -123,6 +132,11 @@ private fun SortForm(model: SortViewModel, canSort: Boolean) {
     )
     if (canSort) {
         Button(onClick = model::prepare, enabled = !model.checking) { Text(stringResource(R.string.sort_songs)) }
+    }
+    if (unsure > 0) {
+        Button(onClick = model::prepareRescore, enabled = !model.checking) {
+            Text(stringResource(R.string.rescore_songs, unsure))
+        }
     }
     OutlinedButton(onClick = model::prepareResearch, enabled = !model.checking) {
         Text(stringResource(R.string.research_trial))
