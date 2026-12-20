@@ -21,6 +21,14 @@ import kotlinx.coroutines.launch
 
 data class SortOffer(val songs: Int, val estimate: Double, val cap: Double, val model: String)
 
+/** The result of the Settings page's connection test. */
+sealed interface Connection {
+    data object Idle : Connection
+    data object Testing : Connection
+    data object Connected : Connection
+    data class Failed(val reason: String) : Connection
+}
+
 data class SortRun(val active: Boolean, val sorted: Int, val total: Int, val spent: Double, val capReached: Boolean, val error: String?)
 
 class SortViewModel(application: Application) : AndroidViewModel(application) {
@@ -36,8 +44,11 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var keyInput by mutableStateOf("")
     var modelInput by mutableStateOf(settings.model)
+    var chatModelInput by mutableStateOf(settings.chatModel)
     var capInput by mutableStateOf(settings.cap.toString())
 
+    var connection: Connection by mutableStateOf(Connection.Idle)
+        private set
     var checking by mutableStateOf(false)
         private set
     var problem: String? by mutableStateOf(null)
@@ -72,10 +83,32 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
         hasKey = settings.apiKey != null
         settings.model = modelInput.trim().ifEmpty { SortSettings.DEFAULT_MODEL }
         modelInput = settings.model
+        settings.chatModel = chatModelInput.trim().ifEmpty { SortSettings.DEFAULT_CHAT_MODEL }
+        chatModelInput = settings.chatModel
         settings.cap = cap
         capInput = cap.toString()
         problem = null
         return true
+    }
+
+    /** Asks OpenRouter whether the key works: the one typed, or else the saved one. Nothing is spent. */
+    fun testConnection() {
+        if (connection == Connection.Testing) return
+        val app = getApplication<Application>()
+        val key = keyInput.trim().ifEmpty { settings.apiKey }
+        if (key == null) {
+            connection = Connection.Failed(app.getString(R.string.key_missing))
+            return
+        }
+        connection = Connection.Testing
+        viewModelScope.launch {
+            connection = try {
+                OpenRouter(key, modelInput.trim().ifEmpty { SortSettings.DEFAULT_MODEL }).checkKey()
+                Connection.Connected
+            } catch (e: IOException) {
+                Connection.Failed((e as? ModelException)?.message ?: app.getString(R.string.no_connection))
+            }
+        }
     }
 
     /** Checks the key and works out the cost. Nothing is sent to the model yet. */

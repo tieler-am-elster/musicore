@@ -83,7 +83,7 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActio
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.End) {
             when {
                 active -> BigButton(stringResource(R.string.stop), onClick = sort::stop)
-                !sort.hasKey -> BigButton(stringResource(R.string.add_key)) { actions.navigator.open(Route(Place.SETTINGS)) }
+                !sort.hasKey -> BigButton(stringResource(R.string.add_key)) { actions.navigator.open(settingsRoute(SettingsPage.AI)) }
                 else -> BigButton(stringResource(R.string.sort_songs), enabled = !sort.checking && sorted < total, onClick = sort::prepare)
             }
         }

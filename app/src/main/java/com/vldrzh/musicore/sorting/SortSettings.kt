@@ -20,6 +20,11 @@ class SortSettings(context: Context, name: String = "sorting") {
         get() = prefs.getString("model", null) ?: DEFAULT_MODEL
         set(value) = prefs.edit { putString("model", value) }
 
+    /** The model the assistant will talk to. */
+    var chatModel: String
+        get() = prefs.getString("chat_model", null) ?: DEFAULT_CHAT_MODEL
+        set(value) = prefs.edit { putString("chat_model", value) }
+
     /** The most one run may cost, in US dollars. */
     var cap: Double
         get() = prefs.getString("cap", null)?.toDoubleOrNull() ?: DEFAULT_CAP
@@ -72,6 +77,7 @@ class SortSettings(context: Context, name: String = "sorting") {
 
     companion object {
         const val DEFAULT_MODEL = "anthropic/claude-haiku-5.5"
+        const val DEFAULT_CHAT_MODEL = "deepseek/deepseek-chat"
         const val DEFAULT_CAP = 1.0
         private const val ALIAS = "openrouter-key"
         private const val CIPHER = "AES/GCM/NoPadding"

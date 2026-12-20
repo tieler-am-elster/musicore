@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.AppSettingsViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
@@ -67,6 +68,7 @@ fun MusicoreApp(
     assistant: AssistantViewModel,
     add: AddMusicViewModel,
     storage: StorageViewModel,
+    settings: AppSettingsViewModel,
 ) {
     val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
     val snackbar = remember { SnackbarHostState() }
@@ -135,7 +137,7 @@ fun MusicoreApp(
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)
                         Place.TAGS -> EditTagsScreen(library, add, shown.id, actions)
-                        Place.SETTINGS -> SettingsScreen(library, sort, storage, actions)
+                        Place.SETTINGS -> SettingsScreen(shown.id, library, sort, storage, assistant, settings, actions)
                     }
                 }
             }

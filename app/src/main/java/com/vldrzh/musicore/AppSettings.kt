@@ -1,0 +1,79 @@
+package com.vldrzh.musicore
+
+import android.app.Application
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** One on/off choice, kept in the preferences and readable from Compose. */
+class Toggle(private val prefs: SharedPreferences, private val key: String, default: Boolean) {
+    var value by mutableStateOf(prefs.getBoolean(key, default))
+        private set
+
+    fun set(on: Boolean) {
+        value = on
+        prefs.edit { putBoolean(key, on) }
+    }
+}
+
+/**
+ * What the Settings pages choose, apart from the model settings, which [SortViewModel] holds.
+ * Only the theme choices and the player act so far. The assistant isn't connected to a model,
+ * so its choices are kept for when it is.
+ */
+class AppSettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+
+    var themeMode by mutableStateOf(ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
+        private set
+
+    /** Index into the accent list. */
+    var accent by mutableStateOf(prefs.getInt("accent", 0))
+        private set
+
+    /** The wallpaper's colours, on Android 12 and newer. They replace the accent. */
+    val wallpaperColours = Toggle(prefs, "wallpaper_colours", true)
+
+    // Assistant behaviour
+    val lockEdits = Toggle(prefs, "lock_edits", true)
+    val suggestOutside = Toggle(prefs, "suggest_outside", true)
+    val newFindsToInbox = Toggle(prefs, "finds_to_inbox", true)
+    val showSearched = Toggle(prefs, "show_searched", true)
+
+    // Playback
+    val askEveryTime = Toggle(prefs, "ask_every_time", false)
+    val searchFallback = Toggle(prefs, "search_fallback", true)
+
+    // Privacy
+    val includeSaved = Toggle(prefs, "include_saved", true)
+    val keepHistory = Toggle(prefs, "keep_history", true)
+
+    /** Days after which chats are removed; 0 keeps them for good. */
+    var historyDays by mutableStateOf(prefs.getInt("history_days", 30))
+        private set
+
+    fun chooseTheme(mode: ThemeMode) {
+        themeMode = mode
+        prefs.edit { putString("theme", mode.name) }
+    }
+
+    fun chooseAccent(index: Int) {
+        accent = index
+        prefs.edit { putInt("accent", index) }
+    }
+
+    /** Steps through the choices in [HISTORY_CHOICES]. */
+    fun nextHistoryDays() {
+        historyDays = HISTORY_CHOICES[(HISTORY_CHOICES.indexOf(historyDays) + 1) % HISTORY_CHOICES.size]
+        prefs.edit { putInt("history_days", historyDays) }
+    }
+
+    companion object {
+        val HISTORY_CHOICES = listOf(7, 30, 90, 0)
+    }
+}

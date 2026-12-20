@@ -203,8 +203,6 @@
     <string name="guess">\u0020(a guess)</string>
 
     <!-- Settings -->
-    <string name="general">General</string>
-    <string name="data">Data</string>
     <string name="space_used">Space used</string>
     <string name="song_covers">Song covers</string>
     <string name="tile_covers">Library tile covers</string>
@@ -215,7 +213,6 @@
     <string name="clear">Clear</string>
     <string name="clear_size">Clear %1$s</string>
     <string name="cleared">Cleared %1$s</string>
-    <string name="ai_provider">AI provider</string>
     <string name="provider">Provider</string>
     <string name="api_key">API key</string>
     <string name="api_key_note">Stored encrypted, on this phone only.</string>
@@ -225,6 +222,104 @@
     <string name="cap_invalid">The spending cap must be a number above zero.</string>
     <string name="save_settings">Save</string>
     <string name="settings_saved">Settings saved</string>
+
+    <string name="search_settings">Search settings</string>
+    <string name="no_settings_match">No settings match</string>
+    <string name="no_settings_match_detail">Try a word like model, backup or theme.</string>
+    <string name="group_interface">Interface</string>
+    <string name="group_assistant">Assistant</string>
+    <string name="group_privacy">Privacy &amp; security</string>
+    <string name="group_storage">Storage &amp; data</string>
+
+    <string name="appearance">Appearance</string>
+    <string name="appearance_detail">Theme and accent colour</string>
+    <string name="ai_models">AI provider and models</string>
+    <string name="ai_models_detail">OpenRouter, chat and sorting models</string>
+    <string name="behaviour">Assistant behaviour</string>
+    <string name="behaviour_detail">Previews, undo and locked edits</string>
+    <string name="playback_detail">Metrolist or YT Music</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_detail">What the AI provider receives</string>
+
+    <string name="theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_system_note">Follows your phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_light_note">Always light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_dark_note">Always dark</string>
+    <string name="accent">Accent colour</string>
+    <string name="accent_note">Used for buttons, active tabs and highlights.</string>
+    <string name="accent_note_wallpaper">Wallpaper colours are on. Turn them off to use this accent.</string>
+    <string name="accent_blue">Light blue</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_plum">Plum</string>
+    <string name="colour_source">Colour source</string>
+    <string name="wallpaper_colours">Use wallpaper colours</string>
+    <string name="wallpaper_note">Android 12 and newer. Replaces the accent above.</string>
+
+    <string name="models">Models</string>
+    <string name="chat_model">Chat model</string>
+    <string name="chat_model_note">For the assistant. A small, cheap model is enough.</string>
+    <string name="sorting_model_note">For bulk sorting and descriptions.</string>
+    <string name="connection">Connection</string>
+    <string name="connection_note">Checks your API key with OpenRouter. Nothing is spent.</string>
+    <string name="test_connection">Test connection</string>
+    <string name="testing">Testing…</string>
+    <string name="connected">Connected</string>
+
+    <string name="changing_library">Changing your library</string>
+    <string name="always_previewed">Always previewed</string>
+    <string name="always_previewed_note">The assistant shows every change first. Nothing happens until you apply it, and you can undo it afterwards.</string>
+    <string name="lock_edits">Keep my edits locked</string>
+    <string name="lock_edits_note">The AI never overwrites what you changed by hand</string>
+    <string name="finding_music">Finding music</string>
+    <string name="suggest_outside">Suggest music from outside my library</string>
+    <string name="suggest_outside_note">New finds are marked Not in your library</string>
+    <string name="send_inbox">Send new finds to the Inbox</string>
+    <string name="send_inbox_note">Add to library files them in the Inbox first</string>
+    <string name="show_searched">Show what the assistant searched</string>
+    <string name="show_searched_note">A short line under each answer</string>
+    <string name="saved_for_later">Saved for later</string>
+    <string name="saved_for_later_note">The assistant isn\'t connected to a model yet. These choices are kept and apply once it is.</string>
+
+    <string name="preferred_player">Preferred player</string>
+    <string name="metrolist_player_note">Opens the album or search straight in the app</string>
+    <string name="yt_player_note">Opens the album or search in YouTube Music</string>
+    <string name="when_opening">When opening</string>
+    <string name="ask_every_time">Ask every time</string>
+    <string name="ask_every_time_note">Choose a player on each tap</string>
+    <string name="search_fallback">Fall back to a search link</string>
+    <string name="search_fallback_note">If the player cannot open the item, search for it instead</string>
+    <string name="other_player_title">The other player stays one tap away</string>
+
+    <string name="provider_receives">What the AI provider receives</string>
+    <string name="sent_title">Sent with your requests</string>
+    <string name="sent_note">Your message, plus album titles, artists and collection names the assistant needs to answer.</string>
+    <string name="never_sent_title">Never sent</string>
+    <string name="never_sent_note">Your account, your play history and your API key stay on this phone.</string>
+    <string name="include_saved">Include saved songs</string>
+    <string name="include_saved_note">Lets the assistant learn what you like</string>
+    <string name="chat_history">Chat history</string>
+    <string name="keep_history">Keep chat history on this phone</string>
+    <string name="keep_history_note">Turn off to start each chat fresh</string>
+    <string name="delete_after">Delete after</string>
+    <string name="delete_after_note">Older chats are removed automatically. Tap to change.</string>
+    <string name="never">Never</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="clear_history">Clear chat history</string>
+    <string name="history_cleared">Chat history cleared</string>
+
+    <string name="backup_section">Backup</string>
+    <string name="backup_not_built">Not built yet</string>
+    <string name="backup_not_built_note">Exporting and restoring will come later. Your library lives in this app\'s own storage until then.</string>
+    <string name="export_backup">Export backup</string>
+    <string name="restore_file">Restore from file</string>
     <string name="sort_detail">Moods and genres for every song</string>
     <string name="playback">Playback</string>
     <string name="open_songs_in">Open songs in</string>

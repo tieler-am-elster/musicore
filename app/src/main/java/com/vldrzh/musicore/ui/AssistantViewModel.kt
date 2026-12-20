@@ -65,6 +65,9 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         return { update(state.all + deleted, if (openId in ids && state.openId == null) openId else state.openId) }
     }
 
+    /** Deletes every chat and returns what brings them back. */
+    fun deleteAll(): () -> Unit = delete(state.all.map { it.id })
+
     private fun change(id: Long, transform: (Chat) -> Chat) = update(state.all.map { if (it.id == id) transform(it) else it }, state.openId)
 
     private fun update(all: List<Chat>, openId: Long?) {

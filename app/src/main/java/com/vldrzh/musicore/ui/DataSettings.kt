@@ -3,7 +3,6 @@ package com.vldrzh.musicore.ui
 import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,7 +58,8 @@ private val DataKind.label: Int
 /** Colours that stay apart for colour-blind eyes when they touch in this order. They don't follow the wallpaper. */
 @Composable
 private fun DataKind.color(): Color {
-    val dark = isSystemInDarkTheme()
+    // The chosen theme, not the phone's.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     return when (this) {
         DataKind.LIBRARY -> if (dark) Color(0xFF338CED) else Color(0xFF257DE0)
         DataKind.SONG_COVERS -> if (dark) Color(0xFFE76624) else Color(0xFFF47230)
@@ -79,7 +79,7 @@ fun DataSettings(storage: StorageViewModel, library: LibraryViewModel, actions: 
     LaunchedEffect(Unit) { storage.measure() }
     val usage = storage.usage ?: return
 
-    Section(R.string.space_used, padded = true) {
+    SettingsGroup(R.string.space_used) { block {
         Text(fileSize(usage.values.sum()), style = MaterialTheme.typography.displaySmall)
         UsageBar(usage)
         Column {
@@ -95,9 +95,9 @@ fun DataSettings(storage: StorageViewModel, library: LibraryViewModel, actions: 
                 }
             }
         }
-    }
+    } }
 
-    Section(R.string.clear_caches, padded = true) {
+    SettingsGroup(R.string.clear_caches) { block {
         Text(
             stringResource(R.string.clear_caches_note),
             style = MaterialTheme.typography.bodyMedium,
@@ -127,7 +127,7 @@ fun DataSettings(storage: StorageViewModel, library: LibraryViewModel, actions: 
         ) {
             Text(if (chosen.isEmpty()) stringResource(R.string.clear) else stringResource(R.string.clear_size, fileSize(chosen.sumOf(usage::getValue))))
         }
-    }
+    } }
 }
 
 /** One bar for everything, split by kind. The list below it names the parts. */
