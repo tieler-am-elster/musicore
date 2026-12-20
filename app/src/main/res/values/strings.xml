@@ -294,6 +294,7 @@
     <string name="search_fallback">Fall back to a search link</string>
     <string name="search_fallback_note">If the player cannot open the item, search for it instead</string>
     <string name="other_player_title">The other player stays one tap away</string>
+    <string name="other_player_note">Every card has an arrow next to Open in with the other choice.</string>
 
     <string name="provider_receives">What the AI provider receives</string>
     <string name="sent_title">Sent with your requests</string>
