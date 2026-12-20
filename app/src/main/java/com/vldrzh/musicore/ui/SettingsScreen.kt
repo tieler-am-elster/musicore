@@ -275,7 +275,6 @@ private fun PrivacyPage(assistant: AssistantViewModel, settings: AppSettingsView
             settings::nextHistoryDays,
         )
     }
-    SettingsGroup(null) { info(Icons.Info, stringResource(R.string.not_active), stringResource(R.string.not_active_privacy_note)) }
     val cleared = stringResource(R.string.history_cleared)
     SettingsButton(stringResource(R.string.clear_history), Icons.Delete, {
         actions.notify(cleared, assistant.deleteAll())
