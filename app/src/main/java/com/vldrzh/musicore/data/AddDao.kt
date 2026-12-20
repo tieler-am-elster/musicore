@@ -9,6 +9,9 @@ import com.vldrzh.musicore.youtube.FoundAlbum
 import com.vldrzh.musicore.youtube.FoundSong
 import kotlinx.coroutines.flow.Flow
 
+/** Identifies an album by its title and artist, ignoring case. */
+fun albumKey(title: String, artist: String): String = "${title.trim().lowercase()}\u001f${artist.trim().lowercase()}"
+
 @Dao
 interface AddDao {
     /**
@@ -58,6 +61,10 @@ interface AddDao {
 
     @Query("SELECT videoId FROM tracks")
     fun videoIds(): Flow<List<String>>
+
+    /** The albums in the library as title and artist with a control character between; pass them through [albumKey]'s form to compare. */
+    @Query("SELECT DISTINCT al.title || char(31) || ar.name FROM albums al JOIN artists ar ON ar.id = al.artistId JOIN tracks t ON t.albumId = al.id")
+    fun albumKeys(): Flow<List<String>>
 
     /** Genres in use, the most used first. */
     @Query(

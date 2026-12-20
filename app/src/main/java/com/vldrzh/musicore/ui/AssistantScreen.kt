@@ -65,6 +65,7 @@ import com.vldrzh.musicore.data.Chat
 fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, player: Player, actions: AppActions) {
     val chat = assistant.current
     val inLibrary by add.videoIds.collectAsState(initial = emptyList())
+    val libraryAlbums by add.albumKeys.collectAsState(initial = emptySet())
     val context = LocalContext.current
     val cards = CardContext(
         player,
@@ -75,6 +76,7 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
                 actions.notify(context.getString(if (undo == null) R.string.song_known else R.string.song_added, song.title), undo)
             }
         },
+        albumsInLibrary = libraryAlbums + add.addedAlbums,
         addAlbum = { title, artist ->
             add.addAlbum(null, title, artist) { added, undo ->
                 actions.notify(

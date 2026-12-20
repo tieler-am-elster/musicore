@@ -11,7 +11,9 @@ import com.vldrzh.musicore.MusicoreApplication
 import com.vldrzh.musicore.youtube.FoundSong
 import com.vldrzh.musicore.youtube.YouTubeMusic
 import java.io.IOException
+import com.vldrzh.musicore.data.albumKey
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 sealed interface SearchState {
@@ -58,6 +60,13 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
 
     val videoIds = dao.videoIds()
     val genres = dao.genres()
+    val albumKeys = dao.albumKeys().map { keys ->
+        keys.map { key -> key.substringBefore('\u001f').let { albumKey(it, key.substringAfter('\u001f')) } }.toHashSet()
+    }
+
+    /** Albums added from a card, by [albumKey]. Their names on YouTube Music may differ slightly from the assistant's. */
+    var addedAlbums by mutableStateOf(emptySet<String>())
+        private set
 
     var query by mutableStateOf("")
     var search: SearchState by mutableStateOf(SearchState.Idle)
@@ -134,7 +143,15 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
                 return@launch
             }
             val ids = dao.addAlbum(album, liked = false)
-            done(ids.size, if (ids.isEmpty()) null else ({ viewModelScope.launch { ids.forEach { dao.remove(it) } } }))
+            val key = albumKey(title, artist.orEmpty())
+            addedAlbums += key
+            done(
+                ids.size,
+                if (ids.isEmpty()) null else ({
+                    addedAlbums -= key
+                    viewModelScope.launch { ids.forEach { dao.remove(it) } }
+                }),
+            )
         }
     }
 
