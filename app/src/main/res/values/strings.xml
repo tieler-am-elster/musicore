@@ -6,5 +6,24 @@
     <string name="import_backup">Import Metrolist backup</string>
     <string name="import_done">Import finished. New songs: %1$d, already here: %2$d, playlists: %3$d</string>
     <string name="import_failed">The import failed, and nothing was changed.</string>
+    <string name="sorted_size">Sorted: %1$d of %2$d</string>
+    <string name="sort_songs">Sort songs</string>
+    <string name="sort_progress">%1$d of %2$d this run, spent %3$s</string>
+    <string name="sort_ended">Last run: %1$d songs sorted for %2$s</string>
+    <string name="sort_capped">Stopped at your spending cap: %1$d songs sorted for %2$s</string>
+    <string name="stop">Stop</string>
+    <string name="start">Start</string>
+    <string name="cancel">Cancel</string>
+    <string name="key">OpenRouter API key</string>
+    <string name="key_saved">OpenRouter API key (saved)</string>
+    <string name="key_missing">Enter your OpenRouter API key first.</string>
+    <string name="model">Model</string>
+    <string name="cap">Spending cap per run, US dollars</string>
+    <string name="cap_invalid">The spending cap must be a number above zero.</string>
+    <string name="no_connection">Musicore couldn\'t reach OpenRouter.</string>
+    <string name="offer_title">Sort %1$d songs?</string>
+    <string name="offer_text">%1$s will get their titles, artists, albums and years. Estimated cost: %2$s. The run stops at %3$s.</string>
+    <string name="scales">energy %1$d, tempo %2$d, complexity %3$d, variation %4$d, density %5$d</string>
+    <string name="guess"> (a guess)</string>
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

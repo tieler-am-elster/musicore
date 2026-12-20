@@ -1,0 +1,121 @@
+package com.vldrzh.musicore.sorting
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** An answer and what it cost in US dollars. [text] is null when the model gave nothing usable. */
+data class Completion(val text: String?, val cost: Double)
+
+/** US dollars per token. */
+data class Price(val input: Double, val output: Double)
+
+/** [retry] is true for trouble that may pass by itself, such as a rate limit. */
+class ModelException(message: String, val retry: Boolean) : IOException(message)
+
+fun interface ChatModel {
+    suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion
+}
+
+class OpenRouter(private val apiKey: String, private val model: String) : ChatModel {
+
+    override suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion {
+        val body = JSONObject()
+            .put("model", model)
+            .put(
+                "messages",
+                JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", system))
+                    .put(JSONObject().put("role", "user").put("content", user)),
+            )
+            .put("max_tokens", maxTokens)
+            .put("reasoning", JSONObject().put("enabled", false))
+            .put("provider", JSONObject().put("require_parameters", true))
+            .put(
+                "response_format",
+                JSONObject().put("type", "json_schema")
+                    .put("json_schema", JSONObject().put("name", "songs").put("strict", true).put("schema", schema)),
+            )
+        val (status, text) = request("chat/completions", body)
+        return parseCompletion(status, text)
+    }
+
+    /** Checks the key without spending anything. */
+    suspend fun checkKey() {
+        val (status, text) = request("key", null)
+        if (status != 200) throw error(status, text)
+    }
+
+    suspend fun price(): Price {
+        val (status, text) = request("models", null)
+        if (status != 200) throw error(status, text)
+        return parsePrice(text, model) ?: throw ModelException("OpenRouter has no model called \"$model\".", retry = false)
+    }
+
+    private suspend fun request(path: String, body: JSONObject?): Pair<Int, String> = runInterruptible(Dispatchers.IO) {
+        val connection = URL("https://openrouter.ai/api/v1/$path").openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 180_000
+            connection.setRequestProperty("Authorization", "Bearer $apiKey")
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val status = connection.responseCode
+            val stream = if (status < 400) connection.inputStream else connection.errorStream
+            status to stream?.use { it.readBytes().decodeToString() }.orEmpty()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        fun parseCompletion(status: Int, text: String): Completion {
+            if (status != 200) throw error(status, text)
+            val json = try {
+                JSONObject(text)
+            } catch (e: JSONException) {
+                throw ModelException("OpenRouter sent an answer Musicore can't read.", retry = true)
+            }
+            // A failure after the model started still arrives with status 200.
+            json.optJSONObject("error")?.let { throw error(it.optInt("code"), text) }
+            val choice = json.optJSONArray("choices")?.optJSONObject(0)
+            val cost = json.optJSONObject("usage")?.optDouble("cost", 0.0) ?: 0.0
+            val message = choice?.optJSONObject("message")
+            val usable = choice != null && !choice.has("error") && message != null && !message.isNull("content")
+            return Completion(if (usable) message!!.getString("content") else null, cost)
+        }
+
+        fun parsePrice(text: String, model: String): Price? {
+            val models = JSONObject(text).getJSONArray("data")
+            for (i in 0 until models.length()) {
+                val item = models.getJSONObject(i)
+                if (item.getString("id") != model) continue
+                val pricing = item.getJSONObject("pricing")
+                return Price(pricing.getString("prompt").toDouble(), pricing.getString("completion").toDouble())
+            }
+            return null
+        }
+
+        private fun error(status: Int, text: String): ModelException {
+            val detail = try {
+                JSONObject(text).getJSONObject("error").getString("message")
+            } catch (e: JSONException) {
+                "error $status"
+            }
+            return when (status) {
+                401 -> ModelException("OpenRouter didn't accept the API key.", retry = false)
+                402 -> ModelException("Your OpenRouter account or key is out of credit.", retry = false)
+                408, 429, in 500..599 -> ModelException("OpenRouter is busy: $detail", retry = true)
+                else -> ModelException("OpenRouter refused the request: $detail", retry = false)
+            }
+        }
+    }
+}
