@@ -145,7 +145,7 @@ fun MusicoreApp(
                             Tab.LIBRARY -> LibraryScreen(library, assistant, add, actions)
                             Tab.SAVED -> SavedScreen(library, actions)
                         }
-                        Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
+                        Place.PLAYLIST, Place.ALBUM, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
                         Place.SORT -> SortScreen(library, sort, actions)
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)

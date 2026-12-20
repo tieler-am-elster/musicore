@@ -41,6 +41,7 @@ object Links {
 
     fun song(videoId: String): Uri = link("watch", "v", videoId)
     fun playlist(id: String): Uri = link("playlist", "list", id)
+    fun album(browseId: String): Uri = BASE.toUri().buildUpon().appendPath("browse").appendPath(browseId).build()
     fun artist(channelId: String): Uri = BASE.toUri().buildUpon().appendPath("channel").appendPath(channelId).build()
     fun search(query: String): Uri = link("search", "q", query)
 

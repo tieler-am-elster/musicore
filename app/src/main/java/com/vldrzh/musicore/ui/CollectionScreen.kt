@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,12 +53,13 @@ import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
 
-/** The songs of a playlist, mood or genre, with the main artists as categories, or of an artist, with their albums. */
+/** The songs of a playlist, album, mood or genre, with the main artists as categories, or of an artist, with their albums. */
 @Composable
 fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, route: Route, actions: AppActions) {
     val isArtist = route.place == Place.ARTIST
     val groups by when (route.place) {
         Place.ARTIST -> library.artists
+        Place.ALBUM -> library.albums
         Place.MOOD -> library.moods
         Place.GENRE -> library.genres
         else -> library.playlists
@@ -65,6 +67,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     val loaded by remember(route) {
         when (route.place) {
             Place.ARTIST -> library.artistSongs(route.id)
+            Place.ALBUM -> library.albumSongs(route.id)
             Place.MOOD, Place.GENRE -> library.tagSongs(route.id)
             else -> library.playlistSongs(route.id)
         }
@@ -80,13 +83,20 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     fun category(song: LibrarySong) = if (isArtist) song.album else song.artist
     val categories = remember(songs) { topGroups(songs, ::category) }
     val shown = remember(songs, picked) { songs.filter { picked == null || category(it) == picked } }
-    val link = group?.youtubeId?.let { if (isArtist) Links.artist(it) else Links.playlist(it) }
+    val link = group?.youtubeId?.let {
+        when (route.place) {
+            Place.ARTIST -> Links.artist(it)
+            Place.ALBUM -> Links.album(it)
+            else -> Links.playlist(it)
+        }
+    }
     val name = group?.name.orEmpty()
     val request = stringResource(if (route.place == Place.PLAYLIST) R.string.request_collection else R.string.request_group, name)
     val ask = { text: String ->
         assistant.organise(text)
         actions.navigator.home(Tab.ASSISTANT)
     }
+    val resources = LocalContext.current.resources
     val picks = songs.filter { it.id in selected }.distinctBy { it.id }.map { stringResource(R.string.song_by, it.title, it.artist) }
     val move = stringResource(R.string.request_songs, name, picks.joinToString(", "))
 
@@ -95,14 +105,31 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     Box(Modifier.fillMaxSize()) {
         Column {
             TopBar("", onBack = actions.navigator::back) {
-                if (link != null) {
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconAction(Icons.More, stringResource(R.string.more_options), { menu = true })
-                        DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp)) {
+                var menu by remember { mutableStateOf(false) }
+                val allSaved = stringResource(R.string.all_in_saved)
+                val deleted = pluralStringResource(R.plurals.collections_deleted, 1, 1)
+                Box {
+                    IconAction(Icons.More, stringResource(R.string.more_options), { menu = true })
+                    DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp)) {
+                        if (link != null) {
                             for (player in listOf(library.player, library.player.other)) {
                                 DropdownMenuItem({ Text(stringResource(R.string.open_in, player.label)) }, { menu = false; actions.play(link, player) })
                             }
+                        }
+                        DropdownMenuItem(
+                            { Text(stringResource(R.string.add_all_to_saved)) },
+                            {
+                                menu = false
+                                library.saveGroups(listOf(route.place to route.id)) { added, undo ->
+                                    actions.notify(if (added == 0) allSaved else resources.getQuantityString(R.plurals.added_to_saved, added, added), undo)
+                                }
+                            },
+                        )
+                        if (route.place == Place.PLAYLIST) {
+                            DropdownMenuItem(
+                                { Text(stringResource(R.string.delete_collection)) },
+                                { menu = false; library.deleteCollections(listOf(route.id)) { undo -> actions.notify(deleted, undo) } },
+                            )
                         }
                     }
                 }

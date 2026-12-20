@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
+import com.vldrzh.musicore.youtube.FoundAlbum
 import com.vldrzh.musicore.youtube.FoundSong
 import kotlinx.coroutines.flow.Flow
 
@@ -24,7 +25,7 @@ interface AddDao {
                 ?: insert(Album(title = title, artistId = artist, year = song.year, browseId = song.albumId))
         }
         val track = insert(
-            Track(videoId = song.videoId, title = song.title, artistId = artist, albumId = album, durationMs = song.durationMs, liked = liked),
+            Track(videoId = song.videoId, title = song.title, artistId = artist, albumId = album, trackNumber = song.trackNumber, durationMs = song.durationMs, liked = liked),
         )
         for ((kind, names) in listOf(TagKind.GENRE to genres, TagKind.MOOD to moods)) {
             for (name in names) {
@@ -34,6 +35,11 @@ interface AddDao {
         }
         return track
     }
+
+    /** Adds the songs of an album the library lacks, in order, and returns their IDs; those already in the library stay as they are. */
+    @Transaction
+    suspend fun addAlbum(album: FoundAlbum, liked: Boolean): List<Long> =
+        album.songs.mapNotNull { add(it, emptyList(), emptyList(), liked) }
 
     /**
      * Matches by channel, then by name. A name without a channel matches an artist with any channel,

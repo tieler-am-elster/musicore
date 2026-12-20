@@ -75,6 +75,18 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
                 actions.notify(context.getString(if (undo == null) R.string.song_known else R.string.song_added, song.title), undo)
             }
         },
+        addAlbum = { title, artist ->
+            add.addAlbum(null, title, artist) { added, undo ->
+                actions.notify(
+                    when {
+                        added == null -> context.getString(R.string.album_not_found, title)
+                        added == 0 -> context.getString(R.string.album_known, title)
+                        else -> context.resources.getQuantityString(R.plurals.album_added, added, title, added)
+                    },
+                    undo,
+                )
+            }
+        },
         find = { suggestion ->
             add.startOver()
             add.query = suggestion.query

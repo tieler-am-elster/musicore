@@ -116,6 +116,28 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Adds every song of an album to the library, so that it shows in Albums. Looks the album up by [browseId], or by
+     * title and artist when there is none. [done] gets how many songs were new, or null when YouTube Music doesn't
+     * have the album or can't be reached, with a function that takes the added songs out again.
+     */
+    fun addAlbum(browseId: String?, title: String, artist: String?, done: (added: Int?, undo: (() -> Unit)?) -> Unit) {
+        viewModelScope.launch {
+            val album = try {
+                if (browseId != null) YouTubeMusic.album(browseId) else YouTubeMusic.findAlbum(title, artist)
+            } catch (e: IOException) {
+                Log.w("Musicore", "YouTube Music album lookup failed", e)
+                null
+            }
+            if (album == null) {
+                done(null, null)
+                return@launch
+            }
+            val ids = dao.addAlbum(album, liked = false)
+            done(ids.size, if (ids.isEmpty()) null else ({ viewModelScope.launch { ids.forEach { dao.remove(it) } } }))
+        }
+    }
+
     /** Calls [done] with a function that takes the song out again, or with null if the library already had it. */
     fun add(done: (undo: (() -> Unit)?) -> Unit) {
         val ready = draft

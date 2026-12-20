@@ -94,4 +94,30 @@ class YouTubeMusicTest {
         val others = listOf("bohemian rhapsody", "BSTsnWoslP4", "https://music.youtube.com/playlist?list=PL1", "https://youtu.be/short")
         for (text in others) assertNull(text, YouTubeMusic.videoId(text))
     }
+
+    @Test
+    fun readsAnAlbumPage() {
+        fun row(id: String, name: String) =
+            """{"musicResponsiveListItemRenderer":{"flexColumns":[${column(run(name))}],"playlistItemData":{"videoId":"$id"},
+            "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"3:00"}]}}}]}}"""
+        val page = """{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[${run("Panopticon")}]},
+            "straplineTextOne":{"runs":[${run("ISIS", "UC1")}]},"subtitle":{"runs":[${run("Album")},${run(" • ")},${run("2004")}]}}},
+            "contents":[${row("BSTsnWoslP4", "Syndrome")},${row("Lg_xNy68q68", "Backlit")}]}"""
+        val album = YouTubeMusic.parseAlbum(page, "MPREb_1")!!
+        assertEquals(listOf("Syndrome", "Backlit"), album.songs.map { it.title })
+        assertEquals(listOf(1, 2), album.songs.map { it.trackNumber })
+        assertEquals(FoundSong("BSTsnWoslP4", "Syndrome", "ISIS", "UC1", "Panopticon", "MPREb_1", 2004, 180_000, 1), album.songs[0])
+        assertEquals("ISIS", album.artist)
+        assertEquals(2004, album.year)
+    }
+
+    @Test
+    fun picksTheAlbumByTitleAndArtist() {
+        val hits = listOf(
+            AlbumHit("MPREb_a", "Panopticon", listOf("Album", "Other Band")),
+            AlbumHit("MPREb_b", "Panopticon", listOf("Album", "ISIS")),
+        )
+        assertEquals("MPREb_b", YouTubeMusic.pickAlbum(hits, "panopticon", "ISIS")?.browseId)
+        assertEquals("MPREb_a", YouTubeMusic.pickAlbum(hits, "Panopticon", null)?.browseId)
+    }
 }

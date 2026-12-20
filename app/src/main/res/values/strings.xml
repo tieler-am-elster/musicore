@@ -114,6 +114,8 @@
     <string name="moods">Moods</string>
     <string name="genres">Genres</string>
     <string name="artists">Artists</string>
+    <string name="albums">Albums</string>
+    <string name="albums_empty">No albums yet. Albums show up here when songs that have one are in your library, or when you add a whole album.</string>
     <string name="search_hint">Search songs, artists, collections</string>
     <string name="clear_search">Clear search</string>
     <string name="search_empty">Nothing in your library matches “%1$s”.</string>
@@ -125,6 +127,23 @@
     <string name="close_menu">Close menu</string>
     <string name="ask_ai_organise">Ask the AI to organise</string>
     <string name="new_collection">New collection</string>
+    <string name="collection_name">Name</string>
+    <string name="create">Create</string>
+    <string name="delete_collection">Delete collection</string>
+    <string name="add_all_to_saved">Add all to Saved</string>
+    <string name="add_album">Add album</string>
+    <string name="album_known">All of %1$s is already in your library</string>
+    <string name="album_not_found">Couldn\'t find %1$s on YouTube Music</string>
+    <plurals name="album_added">
+        <item quantity="one">Added %1$s: %2$d song</item>
+        <item quantity="other">Added %1$s: %2$d songs</item>
+    </plurals>
+    <plurals name="collections_deleted">
+        <item quantity="one">%1$d collection deleted</item>
+        <item quantity="other">%1$d collections deleted</item>
+    </plurals>
+    <string name="all_in_saved">Everything is in Saved already</string>
+    <string name="select_group">Select %1$s</string>
 
     <!-- Add music -->
     <string name="add_music">Add music</string>
