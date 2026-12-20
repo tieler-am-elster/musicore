@@ -1,6 +1,5 @@
 package com.vldrzh.musicore.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
@@ -37,6 +39,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,64 +59,32 @@ import androidx.compose.ui.unit.sp
 import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.data.Chat
 
 @Composable
 fun AssistantScreen(assistant: AssistantViewModel, player: Player, actions: AppActions) {
-    val example = assistant.example
-    val first = { assistant.show(Example.PICKS) }
-    BackHandler(example != Example.PICKS, first)
+    val chat = assistant.current
+    var draft by rememberSaveable { mutableStateOf("") }
 
     Column(Modifier.imePadding()) {
-        TopBar(stringResource(R.string.assistant), onBack = first.takeIf { example != Example.PICKS }) {
-            if (example == Example.PICKS) IconAction(Icons.History, stringResource(R.string.chat_history), actions.notBuiltYet)
+        TopBar(
+            stringResource(R.string.assistant),
+            onBack = { actions.navigator.open(Route(Place.CHATS)) },
+            backIcon = Icons.Menu,
+            backLabel = stringResource(R.string.manage_chats),
+        ) {
+            if (chat != null) IconAction(Icons.Plus, stringResource(R.string.new_chat), assistant::newChat)
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
-        val list = rememberLazyListState()
-        LaunchedEffect(assistant.asked.size) {
-            if (assistant.asked.isNotEmpty()) list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+        Box(Modifier.weight(1f)) {
+            key(chat?.id) { if (chat == null) NewChat { draft = it } else Conversation(chat, player, actions) }
         }
-        LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                Text(
-                    stringResource(R.string.example_note),
-                    Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item { UserBubble(example.request) }
-            when (example) {
-                Example.PICKS -> {
-                    item { Answer(stringResource(R.string.example_picks), stringResource(R.string.example_picks_source)) }
-                    item {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(EXAMPLE_PICKS) { index, pick -> PickCard(index, pick, player, actions) }
-                        }
-                    }
-                }
-                Example.DISCOVER -> {
-                    item { Answer(stringResource(R.string.example_discover)) }
-                    item { DiscoveryCard(player, actions) }
-                    item {
-                        Text(
-                            stringResource(R.string.example_discover_note),
-                            Modifier.padding(start = 60.dp, end = 16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Example.CHANGES -> item { ChangePreview() }
-            }
-            for (text in assistant.asked) {
-                item { UserBubble(text) }
-                item { Answer(stringResource(R.string.not_connected)) }
-            }
+        val chips = rememberLazyListState()
+        val position = assistant.chats.indexOfFirst { it.id == chat?.id }
+        LaunchedEffect(chat?.id, position) { if (position >= 0) chips.animateScrollToItem(position) }
+        LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(assistant.chats, key = { it.id }) { ChatChip(it, it.id == chat?.id, assistant, actions, Modifier.animateItem()) }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(Example.entries) { SelectChip(it.chip, it == example, { assistant.show(it) }) }
-        }
-        var draft by rememberSaveable { mutableStateOf("") }
         val send = { assistant.ask(draft); draft = "" }
         PillField(
             draft,
@@ -127,6 +99,77 @@ fun AssistantScreen(assistant: AssistantViewModel, player: Player, actions: AppA
                 }
             },
         )
+    }
+}
+
+/** A chat without messages, with a few requests to start from. */
+@Composable
+private fun NewChat(onSuggestion: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        AssistantAvatar()
+        Text(stringResource(R.string.new_chat_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.new_chat_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (example in Example.entries) {
+            Surface({ onSuggestion(example.request) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Text(example.request, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Conversation(chat: Chat, player: Player, actions: AppActions) {
+    val sample = chat.sample
+    val list = rememberLazyListState()
+    // Goes to the newest message when one is sent, but leaves a chat that was just opened where it is.
+    var seen by rememberSaveable { mutableIntStateOf(chat.messages.size) }
+    LaunchedEffect(chat.messages.size) {
+        if (chat.messages.size > seen) list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+        seen = chat.messages.size
+    }
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (sample != null) {
+            item {
+                Text(
+                    stringResource(R.string.example_note),
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item { UserBubble(sample.request) }
+        }
+        when (sample) {
+            Example.PICKS -> {
+                item { Answer(stringResource(R.string.example_picks), stringResource(R.string.example_picks_source)) }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(EXAMPLE_PICKS) { index, pick -> PickCard(index, pick, player, actions) }
+                    }
+                }
+            }
+            Example.DISCOVER -> {
+                item { Answer(stringResource(R.string.example_discover)) }
+                item { DiscoveryCard(player, actions) }
+                item {
+                    Text(
+                        stringResource(R.string.example_discover_note),
+                        Modifier.padding(start = 60.dp, end = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Example.CHANGES -> item { ChangePreview() }
+            null -> Unit
+        }
+        for (text in chat.messages.drop(if (sample == null) 0 else 1)) {
+            item { UserBubble(text) }
+            item { Answer(stringResource(R.string.not_connected)) }
+        }
     }
 }
 

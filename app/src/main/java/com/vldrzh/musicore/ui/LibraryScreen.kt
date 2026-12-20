@@ -118,7 +118,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
         }
         AddMenu(
             Modifier.align(Alignment.BottomEnd),
-            onAsk = { assistant.show(Example.CHANGES); actions.navigator.home(Tab.ASSISTANT) },
+            onAsk = { assistant.organise(); actions.navigator.home(Tab.ASSISTANT) },
             onSort = { actions.navigator.open(Route(Place.SORT)) },
             onImport = { actions.navigator.open(Route(Place.IMPORT)) },
             onCreate = actions.notBuiltYet,

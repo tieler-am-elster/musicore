@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,7 +78,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     val shown = remember(songs, picked) { songs.filter { picked == null || category(it) == picked } }
     val link = group?.youtubeId?.let { if (isArtist) Links.artist(it) else Links.playlist(it) }
     val askAssistant = {
-        assistant.show(Example.CHANGES)
+        assistant.organise()
         actions.navigator.home(Tab.ASSISTANT)
     }
 
@@ -133,18 +132,21 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
             exit = fadeOut() + slideOutVertically { it },
         ) {
             val message = pluralStringResource(R.plurals.added_to_saved, selected.size, selected.size)
-            SelectionBar(
-                count = selected.size,
-                onMove = askAssistant,
-                onSave = {
-                    // Undo must not touch songs that were saved before.
-                    val added = songs.filter { it.id in selected && !it.liked }.distinctBy { it.id }
-                    library.setSaved(added, true)
-                    actions.notify(message, if (added.isEmpty()) null else ({ library.setSaved(added, false) }))
-                    selected = emptyList()
-                },
-                onClear = { selected = emptyList() },
-            )
+            SelectionBar(selected.size, { selected = emptyList() }) { tint ->
+                IconAction(Icons.Move, stringResource(R.string.move_with_ai), askAssistant, tint)
+                IconAction(
+                    Icons.Heart,
+                    stringResource(R.string.add_to_saved),
+                    {
+                        // Undo must not touch songs that were saved before.
+                        val added = songs.filter { it.id in selected && !it.liked }.distinctBy { it.id }
+                        library.setSaved(added, true)
+                        actions.notify(message, if (added.isEmpty()) null else ({ library.setSaved(added, false) }))
+                        selected = emptyList()
+                    },
+                    tint,
+                )
+            }
         }
     }
 }
@@ -188,24 +190,5 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
         }
         RowText(song.title, detail, Modifier.weight(1f).padding(horizontal = 12.dp))
         IconAction(Icons.Open, stringResource(R.string.open_label, song.title), onOpen)
-    }
-}
-
-@Composable
-private fun SelectionBar(count: Int, onMove: () -> Unit, onSave: () -> Unit, onClear: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth().height(64.dp),
-        RoundedCornerShape(32.dp),
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-        shadowElevation = 4.dp,
-    ) {
-        Row(Modifier.padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.songs_selected, count), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            IconAction(Icons.Move, stringResource(R.string.move_with_ai), onMove, scheme.onTertiaryContainer)
-            IconAction(Icons.Heart, stringResource(R.string.add_to_saved), onSave, scheme.onTertiaryContainer)
-            IconAction(Icons.Close, stringResource(R.string.clear_selection), onClear, scheme.onTertiaryContainer)
-        }
     }
 }

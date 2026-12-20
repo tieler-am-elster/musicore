@@ -65,12 +65,18 @@ import kotlin.math.sin
 
 /** The prototype's top bar: 64 dp high, title at the start, icon buttons at the end. */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    backIcon: ImageVector = Icons.Back,
+    backLabel: String = stringResource(R.string.back),
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconAction(Icons.Back, stringResource(R.string.back), onBack)
+        if (onBack != null) IconAction(backIcon, backLabel, onBack)
         Text(
             title,
             Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp).semantics { heading() },
@@ -325,4 +331,23 @@ fun Stat(value: String, label: String, modifier: Modifier) {
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick, Modifier.height(56.dp), enabled, contentPadding = PaddingValues(horizontal = 32.dp)) { Text(text, fontSize = 16.sp) }
+}
+
+/** Floats over a list while rows are selected. [actions] get the colour for their icons. */
+@Composable
+fun SelectionBar(count: Int, onClear: () -> Unit, actions: @Composable RowScope.(tint: Color) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth().height(64.dp),
+        RoundedCornerShape(32.dp),
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+        shadowElevation = 4.dp,
+    ) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.songs_selected, count), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            actions(scheme.onTertiaryContainer)
+            IconAction(Icons.Close, stringResource(R.string.clear_selection), onClear, scheme.onTertiaryContainer)
+        }
+    }
 }

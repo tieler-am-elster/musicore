@@ -25,10 +25,39 @@
     </plurals>
 
     <!-- Assistant -->
-    <string name="chat_history">Chat history</string>
+    <string name="manage_chats">Manage chats</string>
+    <string name="new_chat">New chat</string>
+    <string name="new_chat_title">What do you want to hear?</string>
+    <string name="new_chat_note">Ask for music, or for changes to your library. For example:</string>
+    <string name="chat_options">Chat options</string>
+    <string name="options_for">Options for %1$s</string>
+    <string name="rename">Rename</string>
+    <string name="rename_chat">Rename chat</string>
+    <string name="chat_name">Name</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="pinned">Pinned</string>
+    <string name="delete">Delete</string>
+    <string name="chat_deleted">Deleted %1$s</string>
+    <plurals name="chats_deleted">
+        <item quantity="one">%1$d chat deleted</item>
+        <item quantity="other">%1$d chats deleted</item>
+    </plurals>
+    <string name="chats">Chats</string>
+    <string name="search_chats">Search chats</string>
+    <string name="select_chats">Select chats</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <string name="no_chats">No chats yet.</string>
+    <string name="no_chat_matches">No chat contains “%1$s”.</string>
+    <plurals name="delete_chats">
+        <item quantity="one">Delete %1$d chat?</item>
+        <item quantity="other">Delete %1$d chats?</item>
+    </plurals>
+    <string name="delete_chats_note">You can undo this for a few seconds afterwards.</string>
     <string name="ask_hint">Ask for music or edit your library</string>
     <string name="send">Send</string>
-    <string name="not_connected">I\'m not connected to a model yet, so I can\'t answer this. The chips below show what my answers will look like.</string>
+    <string name="not_connected">I\'m not connected to a model yet, so I can\'t answer this. Your message stays in this chat.</string>
     <string name="example_note">Example conversation. The assistant isn\'t connected to a model yet.</string>
     <string name="example_picks">Three picks from your library, all instrumental with slow builds.</string>
     <string name="example_picks_source">Searched your library: Focus, no vocals</string>

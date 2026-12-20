@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,13 +77,13 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
     BackHandler(navigator.canGoBack) { navigator.back() }
 
     val route = navigator.route
-    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS)
+    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
         snackbarHost = { SnackbarHost(snackbar, if (fullScreen) Modifier.navigationBarsPadding() else Modifier) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        // Keeps each screen's scroll position and filters while another one is in front.
+        // Keeps each screen's scroll position and filters while another one is in front, until the user goes back from it.
         val states = rememberSaveableStateHolder()
         val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -93,6 +94,9 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
             label = "screen",
         ) { (tab, shown) ->
             states.SaveableStateProvider("$tab/$shown") {
+                DisposableEffect(Unit) {
+                    onDispose { if (!navigator.isOpen(tab, shown)) states.removeState("$tab/$shown") }
+                }
                 Box(Modifier.fillMaxSize()) {
                     when (shown.place) {
                         Place.HOME -> when (tab) {
@@ -103,6 +107,7 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
                         Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
                         Place.SORT -> SortScreen(library, sort, actions)
+                        Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.SETTINGS -> SettingsScreen(library, sort, actions)
                     }
                 }

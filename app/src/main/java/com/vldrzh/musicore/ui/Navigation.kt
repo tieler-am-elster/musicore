@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 
 enum class Tab { ASSISTANT, LIBRARY, SAVED }
 
-enum class Place { HOME, PLAYLIST, ARTIST, MOOD, GENRE, IMPORT, SORT, SETTINGS }
+enum class Place { HOME, PLAYLIST, ARTIST, MOOD, GENRE, IMPORT, SORT, SETTINGS, CHATS }
 
 data class Route(val place: Place, val id: Long = 0)
 
@@ -19,6 +19,9 @@ class Navigator(tab: Tab = Tab.ASSISTANT, saved: Map<Tab, List<Route>> = emptyMa
 
     val route: Route get() = stacks.getValue(tab).last()
     val canGoBack: Boolean get() = stacks.getValue(tab).size > 1 || tab != Tab.ASSISTANT
+
+    /** False once the user has left the screen for good. */
+    fun isOpen(tab: Tab, route: Route): Boolean = route in stacks.getValue(tab)
 
     /** Switches tab; choosing the tab that is already open returns to its home screen. */
     fun select(target: Tab) = if (target == tab) home(target) else tab = target
