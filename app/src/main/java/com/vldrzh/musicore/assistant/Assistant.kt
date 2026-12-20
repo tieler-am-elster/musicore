@@ -60,7 +60,7 @@ class Assistant(
             val turn = try {
                 ask(messages, definitions, if (last) Tools.REPLY else if (plain != null) ChatService.ANY_TOOL else null)
             } catch (e: IOException) {
-                // Not every model can be made to use a tool. Then its plain answer is better than none.
+                // A plain answer is better than none.
                 return plain?.let { reply(it, tools, cost, step - 1) } ?: throw e
             }
             cost += turn.cost
@@ -126,7 +126,15 @@ class Assistant(
         throw ModelException("The assistant didn't come to an answer. Try again, or try another chat model.", retry = false)
     }
 
-    private suspend fun ask(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn {
+    private suspend fun ask(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn = try {
+        askAsIs(messages, tools, mustCall)
+    } catch (e: ModelException) {
+        // Not every model or host lets a tool be demanded. Then the instructions in the messages have to do.
+        if (mustCall == null || e.retry) throw e
+        askAsIs(messages, tools, null)
+    }
+
+    private suspend fun askAsIs(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn {
         var attempt = 1
         while (true) {
             try {
@@ -146,8 +154,9 @@ class Assistant(
         val end = text.lastIndexOf('}')
         if (start < 0 || end < start) return null
         val json = parseObject(text.substring(start, end + 1)) ?: return null
-        // The whole call may be there too, as {"name": "reply", "arguments": {...}}.
-        return (json.child("arguments") ?: json).takeIf { it.text("text") != null }
+        // The whole call may be there too, such as {"function": {"name": "reply", "arguments": {...}}}.
+        val call = json.child("function") ?: json
+        return (call.child("arguments") ?: call.child("parameters") ?: call).takeIf { it.text("text") != null }
     }
 
     private fun madeUp(ids: List<String>) =

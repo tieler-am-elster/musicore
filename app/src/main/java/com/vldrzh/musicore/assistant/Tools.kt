@@ -194,7 +194,7 @@ class Tools(private val library: Library, private val moods: List<String>, priva
         if (made.changes.isEmpty) throw ChangeException("Nothing was proposed: together these operations change nothing.")
         proposal = made
         return buildJsonObject {
-            put("status", "The user will see this preview under your reply, with Apply and Discard. Nothing has changed yet.")
+            put("status", "The user will see this preview under your reply, with Apply and Discard. Nothing has changed yet, so in your reply say what you suggest, not that you did it.")
             put("preview", strings(made.lines.map { "${it.title}: ${it.detail}" }))
         }
     }

@@ -141,7 +141,7 @@ class AssistantTest {
     @Test
     fun aReplyWrittenAsTextStillCounts() {
         val arguments = """{"text":"One slow song.","cards":[{"id":"s$roads","reason":"Sad."}]}"""
-        for (text in listOf(arguments, "Here you go.\n\n```json\n$arguments\n```", """{"name":"reply","arguments":$arguments}""")) {
+        for (text in listOf(arguments, "Here you go.\n\n```json\n$arguments\n```", """{"name":"reply","arguments":$arguments}""", """{"type":"function","function":{"name":"reply","parameters":$arguments}}""")) {
             val reply = answer(ScriptedModel(findRoads, says(text)))
             assertEquals("One slow song.", (reply.blocks.first() as ReplyBlock.Text).text)
             assertEquals(listOf("s$roads Roads by Portishead"), reply.shown)
@@ -163,8 +163,19 @@ class AssistantTest {
 
     @Test
     fun aPlainAnswerIsKeptWhenTheModelCannotBeMadeToUseATool() {
-        val model = ChatService { _, _, mustCall -> if (mustCall == null) says("Hi.") else throw ModelException("not supported", retry = false) }
-        assertEquals(listOf(ReplyBlock.Text("Hi.")), answer(model).blocks)
+        val asked = mutableListOf<String?>()
+        val script = ScriptedModel(says("Hi."), calls("reply" to """{"text":"Hello."}"""))
+        val refusing = ChatService { messages, tools, mustCall ->
+            asked += mustCall
+            if (mustCall == null) script.next(messages, tools, null) else throw ModelException("not supported", retry = false)
+        }
+        // Asked again without the demand, which is often enough.
+        assertEquals(listOf(ReplyBlock.Text("Hello.")), answer(refusing).blocks)
+        assertEquals(listOf(null, ChatService.ANY_TOOL, null), asked)
+
+        var first = true
+        val failing = ChatService { _, _, _ -> if (first) says("Hi.").also { first = false } else throw ModelException("out of credit", retry = false) }
+        assertEquals(listOf(ReplyBlock.Text("Hi.")), answer(failing).blocks)
     }
 
     @Test

@@ -100,7 +100,8 @@ object Prompt {
                 "reason":{"type":"string","description":"One short sentence"}
             },"required":["kind","artist","reason"]}}
         """
-        val text = """"text":{"type":"string","description":"One to three plain sentences"}"""
+        val off = if (options.suggestOutside) "" else ". If the user asked for music they don't have yet, say here that such suggestions can be turned on in Settings"
+        val text = """"text":{"type":"string","description":"One to three plain sentences$off"}"""
         return JsonArray(
             listOf(
                 tool(
