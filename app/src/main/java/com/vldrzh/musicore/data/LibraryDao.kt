@@ -14,6 +14,10 @@ data class LibraryGroup(
     val youtubeId: String?,
     /** The video ID of the song whose cover stands for the group: one with an album if there is any, as the others have video stills. */
     val coverId: String?,
+    /** What the AI or the user wrote about it; null if nobody has. */
+    val description: String? = null,
+    /** [Origin] of [description]. */
+    val descriptionOrigin: String? = null,
 )
 
 data class LibrarySong(
@@ -38,7 +42,7 @@ interface LibraryDao {
     @Query(
         """SELECT p.id, p.name, COUNT(pt.trackId) AS songs, p.youtubeId,
         (SELECT t.videoId FROM playlist_tracks c JOIN tracks t ON t.id = c.trackId WHERE c.playlistId = p.id
-        ORDER BY t.albumId IS NULL, c.position LIMIT 1) AS coverId FROM playlists p
+        ORDER BY t.albumId IS NULL, c.position LIMIT 1) AS coverId, p.description, p.descriptionOrigin FROM playlists p
         LEFT JOIN playlist_tracks pt ON pt.playlistId = p.id GROUP BY p.id ORDER BY p.name COLLATE NOCASE""",
     )
     fun playlists(): Flow<List<LibraryGroup>>
@@ -46,7 +50,7 @@ interface LibraryDao {
     /** Artists with at least one song, the most collected first. */
     @Query(
         """SELECT a.id, a.name, COUNT(*) AS songs, a.channelId AS youtubeId,
-        (SELECT c.videoId FROM tracks c WHERE c.artistId = a.id ORDER BY c.albumId IS NULL, c.liked DESC, c.id LIMIT 1) AS coverId
+        (SELECT c.videoId FROM tracks c WHERE c.artistId = a.id ORDER BY c.albumId IS NULL, c.liked DESC, c.id LIMIT 1) AS coverId, a.description, a.descriptionOrigin
         FROM artists a
         JOIN tracks t ON t.artistId = a.id GROUP BY a.id ORDER BY songs DESC, a.name COLLATE NOCASE""",
     )
@@ -84,7 +88,7 @@ interface LibraryDao {
     @Query(
         """SELECT g.id, g.name, COUNT(*) AS songs, NULL AS youtubeId,
         (SELECT t.videoId FROM track_tags c JOIN tracks t ON t.id = c.trackId WHERE c.tagId = g.id
-        ORDER BY t.albumId IS NULL, t.liked DESC, t.id LIMIT 1) AS coverId FROM tags g
+        ORDER BY t.albumId IS NULL, t.liked DESC, t.id LIMIT 1) AS coverId, g.description, g.descriptionOrigin FROM tags g
         JOIN track_tags tt ON tt.tagId = g.id WHERE g.kind = :kind GROUP BY g.id ORDER BY songs DESC, g.name COLLATE NOCASE""",
     )
     fun tags(kind: String): Flow<List<LibraryGroup>>

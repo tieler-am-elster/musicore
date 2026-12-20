@@ -21,13 +21,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,14 +52,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
+import com.vldrzh.musicore.data.Origin
+import com.vldrzh.musicore.data.Subject
+import com.vldrzh.musicore.data.SubjectKind
 
 /** The songs of a playlist, mood or genre, with the main artists as categories, or of an artist, with their albums. */
 @Composable
-fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, route: Route, actions: AppActions) {
+fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, descriptions: DescriptionViewModel, route: Route, actions: AppActions) {
     val isArtist = route.place == Place.ARTIST
     val groups by when (route.place) {
         Place.ARTIST -> library.artists
@@ -71,6 +80,17 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     }.collectAsState(initial = null)
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+
+    val subject = Subject(
+        when (route.place) {
+            Place.ARTIST -> SubjectKind.ARTIST
+            Place.MOOD -> SubjectKind.MOOD
+            Place.GENRE -> SubjectKind.GENRE
+            else -> SubjectKind.PLAYLIST
+        },
+        route.id,
+    )
+    LaunchedEffect(Unit) { descriptions.clearProblem(); descriptions.refresh() }
 
     val songs = loaded ?: return
     val group = groups?.find { it.id == route.id }
@@ -117,7 +137,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        DescriptionCard { ask(request) }
+                        DescriptionCard(group?.description, group?.descriptionOrigin, subject, descriptions, actions) { ask(request) }
                     }
                 }
                 item { ChipRow(categories, picked, { picked = it; selected = emptyList() }, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
@@ -162,18 +182,61 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     }
 }
 
-/** Where the AI's description goes once it can write one. */
+/**
+ * What the AI or the user wrote about this collection, artist, genre or mood. Text the user edited or locked
+ * is theirs, and the AI never writes it again.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DescriptionCard(onEdit: () -> Unit) {
+private fun DescriptionCard(text: String?, origin: String?, subject: Subject, descriptions: DescriptionViewModel, actions: AppActions, onAsk: () -> Unit) {
+    val mine = origin == Origin.USER
+    val writing = subject in descriptions.busy
+    var editing by rememberSaveable { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth().padding(top = 16.dp), RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Badge(stringResource(R.string.ai), icon = Icons.Spark)
-            Text(stringResource(R.string.no_description), style = MaterialTheme.typography.bodyLarge)
-            FilledTonalButton(onEdit, contentPadding = PaddingValues(start = 16.dp, end = 20.dp)) {
-                Icon(Icons.Edit, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.edit_with_ai), Modifier.padding(start = 8.dp))
+            if (text != null) {
+                if (mine) Badge(stringResource(R.string.written_by_you), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Edit)
+                else Badge(stringResource(R.string.ai_written), icon = Icons.Spark)
+            }
+            Text(text ?: stringResource(R.string.no_description), style = MaterialTheme.typography.bodyLarge)
+            if (text != null && !mine) Text(stringResource(R.string.description_caution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            descriptions.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!mine) {
+                    FilledTonalButton(
+                        { if (descriptions.hasKey) descriptions.again(subject) else actions.navigator.open(settingsRoute(SettingsPage.AI)) },
+                        enabled = !writing,
+                        contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
+                    ) {
+                        Icon(if (text == null) Icons.Spark else Icons.Refresh, null, Modifier.size(18.dp))
+                        Text(
+                            stringResource(if (writing) R.string.writing else if (!descriptions.hasKey) R.string.add_key else if (text == null) R.string.write_description else R.string.write_again),
+                            Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                TextButton({ editing = true }) { Text(stringResource(if (text == null) R.string.write_myself else R.string.edit)) }
+                if (text != null) {
+                    TextButton({ descriptions.lock(subject, !mine) }) { Text(stringResource(if (mine) R.string.unlock_description else R.string.lock_description)) }
+                }
+                TextButton(onAsk) { Text(stringResource(R.string.edit_with_ai)) }
             }
         }
+    }
+    if (editing) {
+        var draft by rememberSaveable { mutableStateOf(text.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.edit_description)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8)
+                    Text(stringResource(R.string.edit_locks), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton({ descriptions.edit(subject, draft); editing = false }) { Text(stringResource(R.string.save_text)) } },
+            dismissButton = { TextButton({ editing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

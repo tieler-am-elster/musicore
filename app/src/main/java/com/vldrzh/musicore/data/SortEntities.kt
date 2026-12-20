@@ -21,6 +21,8 @@ data class Tag(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: String,
     val name: String,
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(

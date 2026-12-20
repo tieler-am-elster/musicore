@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.AppSettingsViewModel
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
@@ -72,6 +73,7 @@ class AppActions(
 fun MusicoreApp(
     library: LibraryViewModel,
     sort: SortViewModel,
+    descriptions: DescriptionViewModel,
     assistant: AssistantViewModel,
     add: AddMusicViewModel,
     storage: StorageViewModel,
@@ -145,9 +147,9 @@ fun MusicoreApp(
                             Tab.LIBRARY -> LibraryScreen(library, assistant, add, actions)
                             Tab.SAVED -> SavedScreen(library, actions)
                         }
-                        Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
+                        Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, descriptions, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
-                        Place.SORT -> SortScreen(library, sort, actions)
+                        Place.SORT -> SortScreen(library, sort, descriptions, actions)
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)

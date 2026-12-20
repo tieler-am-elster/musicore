@@ -11,6 +11,9 @@ data class Artist(
     val name: String,
     /** YouTube Music channel ID; null when YouTube Music gives only a name. */
     val channelId: String? = null,
+    /** Text about the artist; see [Origin] for who wrote it. Null until someone does. */
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(
@@ -58,6 +61,8 @@ data class Playlist(
     val metrolistId: String,
     /** YouTube Music playlist ID; null for playlists that exist only in Metrolist. */
     val youtubeId: String? = null,
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(
