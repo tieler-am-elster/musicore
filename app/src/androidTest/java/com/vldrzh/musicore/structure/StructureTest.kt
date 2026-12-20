@@ -78,7 +78,8 @@ class StructureTest {
 
     private fun answer(vararg collections: String) = """{"collections":[${collections.joinToString(",")}]}"""
 
-    private fun proposer(model: ChatModel) = StructureProposer(db.structureDao(), model, retryDelayMs = 1)
+    private fun proposer(model: ChatModel, minCategoryItems: Int = 1) =
+        StructureProposer(db.structureDao(), model, retryDelayMs = 1, minCategoryItems = minCategoryItems)
 
     @Test
     fun splitsAnArtistIntoAlbumsOnlyWhenTheAlbumsDiffer() = runBlocking {
@@ -163,6 +164,42 @@ class StructureTest {
         assertEquals(listOf("Steady", "Loud"), proposed.proposal.collections.single().categories.map { it.name })
         assertEquals(0, proposed.proposal.inbox.size)
         assertEquals(0.02, proposed.cost, 1e-9)
+    }
+
+    @Test
+    fun asksAgainWhenACategoryIsTinyAndThenLeavesItOutWithItsItemsGoingOn() = runBlocking {
+        repeat(3) { artist("Flat $it", energy = 2, variation = 1, density = 5) }
+        artist("Loud", energy = 5, variation = 4, density = 3)
+        repeat(2) { artist("Mid $it", energy = 3, variation = 3, density = 3) }
+        val prompts = mutableListOf<String>()
+        // "Loud ones" takes one item and "Anything calm" two, under the minimum of three. Without "Loud ones",
+        // its item goes on to "Anything calm", which then has three.
+        val tiny = answer(
+            collection(
+                "Focus",
+                category("Loud ones", scales(Triple("energy", 4.0, 5.0))),
+                category("Steady", scales(Triple("variation", 1.0, 2.0))),
+                category("Anything calm", moods = """["calm"]"""),
+            ),
+        )
+        val (model, calls) = model(tiny) { prompts += it }
+
+        val proposed = proposer(model, minCategoryItems = 3).propose()
+
+        assertEquals(2, calls())
+        assertTrue(prompts[1].contains("Focus / Loud ones") && prompts[1].contains("TOO SMALL"))
+        val focus = proposed.proposal.collections.single()
+        // Without "Loud ones", its item is taken by the next category that matches it.
+        assertEquals(listOf("Steady", "Anything calm"), focus.categories.map { it.name })
+        assertEquals(listOf("Loud", "Mid 0", "Mid 1"), focus.categories[1].entries.map { it.target.label })
+        assertTrue(proposed.proposal.notes.single().contains("Loud ones"))
+        assertEquals(0, proposed.proposal.inbox.size)
+    }
+
+    @Test
+    fun asksForAnAmbientCategoryForQuietWork() {
+        assertTrue(StructureProposer.SYSTEM.contains("quiet and sparse, which is ambient"))
+        assertTrue(StructureProposer.SYSTEM.contains("at least 4 items"))
     }
 
     @Test
