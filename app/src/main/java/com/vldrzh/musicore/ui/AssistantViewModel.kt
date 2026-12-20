@@ -117,6 +117,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                         .answer(history, chat.messages[at]) { step -> viewModelScope.launch { if (id in working) working = working + (id to step) } }
                 }
                 change(id) { it.copy(replies = it.replies + (at to reply), updatedAt = System.currentTimeMillis()) }
+                // Only for music the user asked to add; any other change still waits for Apply. Undo stays on the card.
+                val only = reply.proposal?.changes
+                if (only != null && only.songs.isNotEmpty() && only.copy(songs = emptyList()).isEmpty && AppSettingsViewModel.addsMusicDirectly(prefs)) {
+                    apply(id, at) { }
+                }
             } catch (e: IOException) {
                 problems = problems + (id to ((e as? ModelException)?.message ?: app.getString(R.string.no_connection)))
             } finally {
