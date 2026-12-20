@@ -90,7 +90,7 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
             }
         },
         find = { suggestion ->
-            add.startOver()
+            add.clearSearch()
             add.query = suggestion.query
             add.search()
             actions.navigator.open(Route(Place.ADD))

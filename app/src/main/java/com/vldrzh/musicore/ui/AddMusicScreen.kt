@@ -1,6 +1,20 @@
 package com.vldrzh.musicore.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +77,27 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
     }
     LaunchedEffect(Unit) { if (add.search == SearchState.Idle) field.requestFocus() }
 
-    Column(Modifier.navigationBarsPadding().imePadding()) {
+    val picked = add.selection
+    val chosen = remember(picked) { picked.map { it.videoId }.toHashSet() }
+    val bulk = add.bulk
+    val resources = LocalContext.current.resources
+    LaunchedEffect(bulk) { if (bulk is BulkState.Failed) actions.notify(bulk.reason, null) }
+    val addSelected = { sortWithAi: Boolean ->
+        focus.clearFocus()
+        add.addSelected(sortWithAi) { added, sorted, undo ->
+            actions.notify(
+                when {
+                    added == 0 -> resources.getString(R.string.songs_known)
+                    sorted > 0 -> resources.getQuantityString(R.plurals.songs_added_sorted, added, added, sorted)
+                    else -> resources.getQuantityString(R.plurals.songs_added, added, added)
+                },
+                undo,
+            )
+        }
+    }
+
+    Box(Modifier.navigationBarsPadding().imePadding()) {
+    Column {
         TopBar(stringResource(R.string.add_music), onBack = actions.navigator::back)
         PillField(
             add.query,
@@ -73,7 +107,7 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
             onDone = search,
             leading = { Icon(Icons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailing = if (add.query.isEmpty()) null else ({
-                IconAction(Icons.Close, stringResource(R.string.clear_search), { add.startOver(); field.requestFocus() })
+                IconAction(Icons.Close, stringResource(R.string.clear_search), { add.clearSearch(); field.requestFocus() })
             }),
         )
         when (val state = add.search) {
@@ -88,9 +122,9 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                 if (state.songs.isEmpty()) {
                     EmptyState(stringResource(R.string.youtube_empty)) { TypeInButton(typeIn) }
                 } else {
-                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(state.songs, key = { it.videoId }) { song ->
-                            FoundRow(song, song.videoId in known) {
+                            FoundRow(song, song.videoId in known, song.videoId in chosen, { add.toggle(song) }) {
                                 focus.clearFocus()
                                 add.pick(song)
                                 actions.navigator.open(Route(Place.ADD_DETAILS))
@@ -103,6 +137,23 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                 }
         }
     }
+    AnimatedVisibility(
+        picked.isNotEmpty(),
+        Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        enter = fadeIn() + slideInVertically { it },
+        exit = fadeOut() + slideOutVertically { it },
+    ) {
+        val working = bulk == BulkState.Working
+        SelectionBar(picked.size, { if (!working) add.clearSelection() }) { tint ->
+            if (working) {
+                CircularProgressIndicator(Modifier.size(24.dp), color = tint, strokeWidth = 2.dp)
+            } else {
+                IconAction(Icons.Spark, stringResource(R.string.add_sort_ai), { addSelected(true) }, tint)
+                IconAction(Icons.Plus, stringResource(R.string.add_selected), { addSelected(false) }, tint)
+            }
+        }
+    }
+    }
 }
 
 @Composable
@@ -111,18 +162,36 @@ private fun TypeInButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun FoundRow(song: FoundSong, known: Boolean, onClick: () -> Unit) {
+private fun FoundRow(song: FoundSong, known: Boolean, selected: Boolean, onSelect: () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = !known, onClick = onClick)
-            .heightIn(min = 72.dp).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
+            .clickable(enabled = !known, onClick = onClick)
+            .heightIn(min = 72.dp).padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SmallCover(song.videoId.hashCode(), song.artist, song.videoId)
         RowText(song.title, song.detail(), Modifier.weight(1f).padding(horizontal = 12.dp))
         if (known) {
             Badge(stringResource(R.string.in_library), icon = Icons.Check)
+            Spacer(Modifier.width(8.dp))
         } else {
-            Icon(Icons.Plus, stringResource(R.string.add_to_library), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Tapping the row opens the details of this one song; this box picks it together with others.
+            val label = stringResource(R.string.select_label, song.title)
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
+                    .toggleable(selected, role = Role.Checkbox, onValueChange = { onSelect() })
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                } else {
+                    Icon(Icons.Plus, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -164,7 +233,18 @@ fun AddDetailsScreen(add: AddMusicViewModel, actions: AppActions) {
             DraftField(R.string.song_artist, draft.artist, { add.draft = draft.copy(artist = it) }, names)
             DraftField(R.string.song_album, draft.album, { add.draft = draft.copy(album = it) }, names)
 
-            TagPicker(draft.tags, libraryGenres) { add.draft = draft.copy(tags = it) }
+            TagPicker(
+                draft.tags,
+                libraryGenres,
+                { add.draft = draft.copy(tags = it) },
+                onWrite = {
+                    add.writeTags(draft.title, draft.artist, draft.album) { genres, moods ->
+                        add.draft = add.draft.copy(tags = add.draft.tags.merged(genres, moods))
+                    }
+                },
+                writing = add.writingTags,
+                problem = add.tagProblem,
+            )
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))

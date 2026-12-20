@@ -131,6 +131,20 @@
     <string name="create">Create</string>
     <string name="delete_collection">Delete collection</string>
     <string name="add_all_to_saved">Add all to Saved</string>
+    <string name="write_tags_ai">Write tags with AI</string>
+    <string name="writing_tags">Writing tags…</string>
+    <string name="ai_tags_failed">The AI couldn\'t tag this song. Try again, or pick the tags yourself.</string>
+    <string name="add_selected">Add selected songs</string>
+    <string name="add_sort_ai">Add and sort with AI</string>
+    <string name="songs_known">All of these songs are in your library already</string>
+    <plurals name="songs_added">
+        <item quantity="one">Added %1$d song</item>
+        <item quantity="other">Added %1$d songs</item>
+    </plurals>
+    <plurals name="songs_added_sorted">
+        <item quantity="one">Added %1$d song, %2$d sorted by AI</item>
+        <item quantity="other">Added %1$d songs, %2$d sorted by AI</item>
+    </plurals>
     <string name="add_album">Add album</string>
     <string name="album_known">All of %1$s is already in your library</string>
     <string name="album_not_found">Couldn\'t find %1$s on YouTube Music</string>
