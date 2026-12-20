@@ -95,14 +95,35 @@
     <string name="search_hint">Search songs, artists, collections</string>
     <string name="clear_search">Clear search</string>
     <string name="search_empty">Nothing in your library matches “%1$s”.</string>
-    <string name="library_empty">Your library is empty. Import your music to fill it.</string>
+    <string name="library_empty">Your library is empty. Import your music, or add songs one by one.</string>
     <string name="collections_empty">No collections yet. Your playlists show up here when you import them.</string>
-    <string name="moods_empty">Moods show up here once the AI has sorted your songs.</string>
-    <string name="genres_empty">Genres show up here once the AI has sorted your songs.</string>
+    <string name="moods_empty">Moods show up here once the AI has sorted your songs, or when you add a song with a mood.</string>
+    <string name="genres_empty">Genres show up here once the AI has sorted your songs, or when you add a song with a genre.</string>
     <string name="open_menu">Add or organise</string>
     <string name="close_menu">Close menu</string>
     <string name="ask_ai_organise">Ask the AI to organise</string>
     <string name="new_collection">New collection</string>
+
+    <!-- Add music -->
+    <string name="add_music">Add music</string>
+    <string name="add_song">Add song</string>
+    <string name="youtube_search_hint">Song, artist or link</string>
+    <string name="add_intro">Search YouTube Music, or paste a link to a song. Your search is sent to YouTube.</string>
+    <string name="type_in">Type the details yourself</string>
+    <string name="try_again">Try again</string>
+    <string name="youtube_failed">Musicore couldn\'t get an answer from YouTube Music. Check your connection.</string>
+    <string name="youtube_empty">YouTube Music has no song like that.</string>
+    <string name="in_library">In library</string>
+    <string name="link">YouTube link</string>
+    <string name="link_note">Musicore needs the link to open the song in a player.</string>
+    <string name="link_wrong">This isn\'t a link to a YouTube song or video.</string>
+    <string name="link_known">This song is already in your library.</string>
+    <string name="song_title">Title</string>
+    <string name="song_artist">Artist</string>
+    <string name="song_album">Album (optional)</string>
+    <string name="add_genre">Add a genre</string>
+    <string name="song_added">Added %1$s to your library</string>
+    <string name="song_known">%1$s is already in your library</string>
 
     <!-- Collection -->
     <string name="more_options">More options</string>

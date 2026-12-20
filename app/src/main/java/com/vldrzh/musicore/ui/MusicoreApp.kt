@@ -60,7 +60,7 @@ class AppActions(
 )
 
 @Composable
-fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: AssistantViewModel) {
+fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: AssistantViewModel, add: AddMusicViewModel) {
     val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -90,7 +90,7 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
     BackHandler(navigator.canGoBack) { navigator.back() }
 
     val route = navigator.route
-    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS)
+    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS, Place.ADD, Place.ADD_DETAILS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
         snackbarHost = {
@@ -118,13 +118,15 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
                     when (shown.place) {
                         Place.HOME -> when (tab) {
                             Tab.ASSISTANT -> AssistantScreen(assistant, library.player, actions)
-                            Tab.LIBRARY -> LibraryScreen(library, assistant, actions)
+                            Tab.LIBRARY -> LibraryScreen(library, assistant, add, actions)
                             Tab.SAVED -> SavedScreen(library, actions)
                         }
                         Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
                         Place.SORT -> SortScreen(library, sort, actions)
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
+                        Place.ADD -> AddMusicScreen(add, actions)
+                        Place.ADD_DETAILS -> AddDetailsScreen(add, actions)
                         Place.SETTINGS -> SettingsScreen(library, sort, actions)
                     }
                 }

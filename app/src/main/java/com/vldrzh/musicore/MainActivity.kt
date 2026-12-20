@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.vldrzh.musicore.ui.AddMusicViewModel
 import com.vldrzh.musicore.ui.AssistantViewModel
 import com.vldrzh.musicore.ui.MusicoreApp
 import com.vldrzh.musicore.ui.MusicoreTheme
@@ -13,12 +14,13 @@ class MainActivity : ComponentActivity() {
     private val library: LibraryViewModel by viewModels()
     private val sort: SortViewModel by viewModels()
     private val assistant: AssistantViewModel by viewModels()
+    private val add: AddMusicViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MusicoreTheme { MusicoreApp(library, sort, assistant) }
+            MusicoreTheme { MusicoreApp(library, sort, assistant, add) }
         }
     }
 }

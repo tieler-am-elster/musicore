@@ -1,0 +1,134 @@
+package com.vldrzh.musicore.ui
+
+import android.app.Application
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.vldrzh.musicore.MusicoreApplication
+import com.vldrzh.musicore.youtube.FoundSong
+import com.vldrzh.musicore.youtube.YouTubeMusic
+import java.io.IOException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+sealed interface SearchState {
+    data object Idle : SearchState
+    data object Searching : SearchState
+    data class Found(val songs: List<FoundSong>) : SearchState
+    data object Failed : SearchState
+}
+
+/** What the user fills in before a song is added. */
+data class SongDraft(
+    /** Null when the user types everything in, starting from a link. */
+    val found: FoundSong? = null,
+    val link: String = "",
+    val title: String = found?.title.orEmpty(),
+    val artist: String = found?.artist.orEmpty(),
+    val album: String = found?.album.orEmpty(),
+    val genres: List<String> = emptyList(),
+    val genreInput: String = "",
+    val moods: List<String> = emptyList(),
+    val liked: Boolean = false,
+) {
+    val videoId: String? get() = found?.videoId ?: YouTubeMusic.videoId(link)
+    val complete: Boolean get() = videoId != null && title.isNotBlank() && artist.isNotBlank()
+
+    /** Adds what is typed in the genre field. Genres are lowercase, as the AI writes them. */
+    fun withTypedGenres(): SongDraft {
+        val typed = genreInput.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return copy(genres = (genres + typed).distinct(), genreInput = "")
+    }
+
+    fun toSong(videoId: String): FoundSong {
+        val name = album.trim()
+        // IDs from YouTube Music belong to the names it gave, not to what the user changed them to.
+        val sameArtist = artist.trim() == found?.artist
+        val sameAlbum = sameArtist && name == found.album
+        return FoundSong(
+            videoId = videoId,
+            title = title.trim(),
+            artist = artist.trim(),
+            channelId = found?.channelId.takeIf { sameArtist },
+            album = name.ifEmpty { null },
+            albumId = found?.albumId.takeIf { sameAlbum },
+            year = found?.year.takeIf { sameAlbum },
+            durationMs = found?.durationMs,
+        )
+    }
+}
+
+class AddMusicViewModel(application: Application) : AndroidViewModel(application) {
+    private val dao = (application as MusicoreApplication).database.addDao()
+
+    val videoIds = dao.videoIds()
+    val genres = dao.genres()
+
+    var query by mutableStateOf("")
+    var search: SearchState by mutableStateOf(SearchState.Idle)
+        private set
+    var draft by mutableStateOf(SongDraft())
+
+    private var searching: Job? = null
+    private var adding = false
+
+    fun startOver() {
+        searching?.cancel()
+        query = ""
+        search = SearchState.Idle
+    }
+
+    /** Looks for the typed words, or for the one song a pasted link points to. */
+    fun search() {
+        val text = query.trim()
+        if (text.isEmpty()) return
+        searching?.cancel()
+        search = SearchState.Searching
+        searching = viewModelScope.launch {
+            search = try {
+                val id = YouTubeMusic.videoId(text)
+                SearchState.Found(if (id == null) YouTubeMusic.search(text) else listOfNotNull(YouTubeMusic.song(id)))
+            } catch (e: IOException) {
+                Log.w("Musicore", "YouTube Music search failed", e)
+                SearchState.Failed
+            }
+        }
+    }
+
+    fun pick(song: FoundSong) {
+        draft = SongDraft(song)
+        if (song.year != null) return
+        viewModelScope.launch {
+            val year = try {
+                YouTubeMusic.song(song.videoId)?.year
+            } catch (e: IOException) {
+                null // The song is fine without its year.
+            }
+            if (draft.found == song) draft = draft.copy(found = song.copy(year = year))
+        }
+    }
+
+    /** A blank form, with the link filled in when the user searched for one. */
+    fun typeIn() {
+        draft = SongDraft(link = query.trim().takeIf { YouTubeMusic.videoId(it) != null }.orEmpty())
+    }
+
+    /** Calls [done] with a function that takes the song out again, or with null if the library already had it. */
+    fun add(done: (undo: (() -> Unit)?) -> Unit) {
+        val ready = draft.withTypedGenres()
+        val videoId = ready.videoId ?: return
+        if (adding) return
+        adding = true
+        viewModelScope.launch {
+            try {
+                val id = dao.add(ready.toSong(videoId), ready.genres, ready.moods, ready.liked)
+                done(if (id == null) null else ({ viewModelScope.launch { dao.remove(id) } }))
+            } finally {
+                adding = false
+            }
+        }
+    }
+}

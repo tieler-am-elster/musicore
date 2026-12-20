@@ -1,0 +1,88 @@
+package com.vldrzh.musicore.youtube
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class YouTubeMusicTest {
+    private fun run(text: String, link: String? = null) =
+        if (link == null) """{"text":"$text"}""" else """{"text":"$text","navigationEndpoint":{"browseEndpoint":{"browseId":"$link"}}}"""
+
+    private fun column(vararg runs: String) = """{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[${runs.joinToString(",")}]}}}"""
+
+    private fun item(videoId: String?, vararg columns: String): String {
+        val data = videoId?.let { ""","playlistItemData":{"videoId":"$it"}""" }.orEmpty()
+        return """{"musicResponsiveListItemRenderer":{"flexColumns":[${columns.joinToString(",")}]$data}}"""
+    }
+
+    private fun answer(vararg items: String) = """{"contents":{"tabs":[{"shelf":{"contents":[${items.joinToString(",")}]}}]}}"""
+
+    @Test
+    fun readsSearchResults() {
+        val songs = YouTubeMusic.parseSearch(
+            answer(
+                item(
+                    "BSTsnWoslP4",
+                    column(run("Bohemian Rhapsody")),
+                    column(run("Queen", "UC1"), run(" • "), run("A Night At The Opera", "MPREb_1"), run(" • "), run("5:55")),
+                    column(run("2.7B plays")),
+                ),
+                item(
+                    "Lg_xNy68q68",
+                    column(run("Long One")),
+                    column(run("First", "UC2"), run(" & "), run("Second", "UC3"), run(" • "), run("1:02:03")),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                FoundSong("BSTsnWoslP4", "Bohemian Rhapsody", "Queen", "UC1", "A Night At The Opera", "MPREb_1", null, 355_000),
+                FoundSong("Lg_xNy68q68", "Long One", "First", "UC2", null, null, null, 3_723_000),
+            ),
+            songs,
+        )
+    }
+
+    @Test
+    fun skipsWhatIsNotASong() {
+        val songs = YouTubeMusic.parseSearch(
+            answer(
+                item(null, column(run("No ID")), column(run("Someone"))),
+                item("BSTsnWoslP4", column(run("No artist"))),
+                """{"messageRenderer":{}}""",
+            ),
+        )
+        assertEquals(emptyList<FoundSong>(), songs)
+        assertThrows(IOException::class.java) { YouTubeMusic.parseSearch("<html>") }
+    }
+
+    @Test
+    fun readsTheSongBehindALink() {
+        val byline = listOf(run("Queen", "UC1"), run(" • "), run("A Night At The Opera", "MPREb_1"), run(" • "), run("1975")).joinToString(",")
+        val next = """{"queue":[{"playlistPanelVideoRenderer":{"videoId":"BSTsnWoslP4","title":{"runs":[${run("Bohemian Rhapsody")}]},
+            "lengthText":{"runs":[{"text":"5:55"}]},"longBylineText":{"runs":[$byline]}}}]}"""
+        assertEquals(
+            FoundSong("BSTsnWoslP4", "Bohemian Rhapsody", "Queen", "UC1", "A Night At The Opera", "MPREb_1", 1975, 355_000),
+            YouTubeMusic.parseSong(next, "BSTsnWoslP4"),
+        )
+        assertNull(YouTubeMusic.parseSong("{}", "BSTsnWoslP4"))
+    }
+
+    @Test
+    fun findsTheSongIdInLinks() {
+        val links = listOf(
+            "https://music.youtube.com/watch?v=BSTsnWoslP4&si=abc",
+            "https://www.youtube.com/watch?list=PL1&v=BSTsnWoslP4",
+            "Listen to this: https://youtu.be/BSTsnWoslP4?t=5",
+            "youtube.com/shorts/BSTsnWoslP4",
+        )
+        for (link in links) assertEquals(link, "BSTsnWoslP4", YouTubeMusic.videoId(link))
+        val others = listOf("bohemian rhapsody", "BSTsnWoslP4", "https://music.youtube.com/playlist?list=PL1", "https://youtu.be/short")
+        for (text in others) assertNull(text, YouTubeMusic.videoId(text))
+    }
+}

@@ -29,6 +29,7 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -64,7 +65,7 @@ private enum class Shelf(@StringRes val label: Int, val place: Place) {
 private data class Tile(val place: Place, val group: LibraryGroup)
 
 @Composable
-fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, actions: AppActions) {
+fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add: AddMusicViewModel, actions: AppActions) {
     val playlists by library.playlists.collectAsState()
     val artists by library.artists.collectAsState()
     val moods by library.moods.collectAsState()
@@ -72,6 +73,10 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
     var shelf by rememberSaveable { mutableStateOf(Shelf.COLLECTIONS) }
     var query by rememberSaveable { mutableStateOf("") }
     val search = query.trim()
+    val addMusic = {
+        add.startOver()
+        actions.navigator.open(Route(Place.ADD))
+    }
     val groups = listOf(playlists, moods, genres, artists) // In the order of Shelf.
     val tiles = remember(groups, shelf, search) {
         Shelf.entries.filter { search.isNotEmpty() || it == shelf }
@@ -127,6 +132,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
                 search.isNotEmpty() -> EmptyState(stringResource(R.string.search_empty, search))
                 artists.isNullOrEmpty() -> EmptyState(stringResource(R.string.library_empty)) {
                     Button({ actions.navigator.open(Route(Place.IMPORT)) }) { Text(stringResource(R.string.import_music)) }
+                    TextButton(addMusic) { Text(stringResource(R.string.add_music)) }
                 }
                 shelf == Shelf.MOODS -> EmptyState(stringResource(R.string.moods_empty)) { SortButton(actions) }
                 shelf == Shelf.GENRES -> EmptyState(stringResource(R.string.genres_empty)) { SortButton(actions) }
@@ -139,6 +145,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
             onSort = { actions.navigator.open(Route(Place.SORT)) },
             onImport = { actions.navigator.open(Route(Place.IMPORT)) },
             onCreate = actions.notBuiltYet,
+            onAdd = addMusic,
         )
     }
 }
@@ -178,7 +185,14 @@ private fun GroupTile(index: Int, group: LibraryGroup, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AddMenu(modifier: Modifier, onAsk: () -> Unit, onSort: () -> Unit, onImport: () -> Unit, onCreate: () -> Unit) {
+private fun AddMenu(
+    modifier: Modifier,
+    onAsk: () -> Unit,
+    onSort: () -> Unit,
+    onImport: () -> Unit,
+    onCreate: () -> Unit,
+    onAdd: () -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     BackHandler(open) { open = false }
     val label = stringResource(if (open) R.string.close_menu else R.string.open_menu)
@@ -196,7 +210,8 @@ private fun AddMenu(modifier: Modifier, onAsk: () -> Unit, onSort: () -> Unit, o
             Triple(R.string.ask_ai_organise, Icons.Spark, onAsk),
             Triple(R.string.sort_with_ai, Icons.Refresh, onSort),
             Triple(R.string.import_music, Icons.Import, onImport),
-            Triple(R.string.new_collection, Icons.Plus, onCreate),
+            Triple(R.string.new_collection, Icons.Library, onCreate),
+            Triple(R.string.add_music, Icons.Plus, onAdd),
         )
         for ((text, icon, action) in items) {
             FloatingActionButtonMenuItem(
