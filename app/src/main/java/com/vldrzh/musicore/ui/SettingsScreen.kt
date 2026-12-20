@@ -237,6 +237,7 @@ private fun BehaviourPage(settings: AppSettingsViewModel) {
         switch(stringResource(R.string.add_music_directly), stringResource(R.string.add_music_directly_note), settings.addMusicDirectly.value, settings.addMusicDirectly::set)
     }
     SettingsGroup(R.string.finding_music) {
+        switch(stringResource(R.string.web_search), stringResource(R.string.web_search_note), settings.webSearch.value, settings.webSearch::set)
         switch(stringResource(R.string.suggest_outside), stringResource(R.string.suggest_outside_note), settings.suggestOutside.value, settings.suggestOutside::set)
         switch(stringResource(R.string.send_inbox), stringResource(R.string.send_inbox_note), settings.newFindsToInbox.value, settings.newFindsToInbox::set)
         switch(stringResource(R.string.show_searched), stringResource(R.string.show_searched_note), settings.showSearched.value, settings.showSearched::set)

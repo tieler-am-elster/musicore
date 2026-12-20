@@ -83,6 +83,36 @@ class OpenAiChatTest {
         }
     }
 
+    @Test
+    fun webSearchIsOfferedAndDroppedWhenTheModelRefusesIt() = runBlocking {
+        val bodies = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { exchange ->
+            val body = exchange.requestBody.readBytes().decodeToString()
+            bodies += body
+            val refused = "openrouter:web_search" in body && bodies.size == 2
+            val answer = if (refused) """{"error":{"code":400,"message":"no search"}}""" else """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""
+            exchange.sendResponseHeaders(if (refused) 400 else 200, 0)
+            exchange.responseBody.use { it.write(answer.toByteArray()) }
+        }
+        server.start()
+        try {
+            val chat = OpenAiChat("k", "m", "http://127.0.0.1:${server.address.port}", webSearch = true)
+            val tools = Prompt.tools(MOODS, AssistantOptions())
+            chat.next(emptyList(), tools, null)
+            assertEquals(8, json(bodies[0]).objects("tools").size)
+            assertEquals("openrouter:web_search", json(bodies[0]).objects("tools").last().text("type"))
+            // The second answer is refused with the tool; the same call goes out again without it.
+            assertEquals("ok", chat.next(emptyList(), tools, null).text)
+            assertEquals(listOf(8, 8, 7), bodies.map { json(it).objects("tools").size })
+            // Off: never offered.
+            OpenAiChat("k", "m", "http://127.0.0.1:${server.address.port}").next(emptyList(), tools, null)
+            assertEquals(7, json(bodies.last()).objects("tools").size)
+        } finally {
+            server.stop(0)
+        }
+    }
+
     /** A model can take a minute to answer, and Stop must not wait for that. */
     @Test
     fun stoppingDoesNotWaitForTheAnswer() = runBlocking {
