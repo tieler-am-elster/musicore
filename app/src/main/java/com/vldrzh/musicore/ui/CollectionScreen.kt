@@ -52,13 +52,23 @@ import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
 
-/** One playlist, with its main artists as categories, or one artist, with their albums as categories. */
+/** The songs of a playlist, mood or genre, with the main artists as categories, or of an artist, with their albums. */
 @Composable
 fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, route: Route, actions: AppActions) {
     val isArtist = route.place == Place.ARTIST
-    val groups by (if (isArtist) library.artists else library.playlists).collectAsState()
-    val loaded by remember(route) { if (isArtist) library.artistSongs(route.id) else library.playlistSongs(route.id) }
-        .collectAsState(initial = null)
+    val groups by when (route.place) {
+        Place.ARTIST -> library.artists
+        Place.MOOD -> library.moods
+        Place.GENRE -> library.genres
+        else -> library.playlists
+    }.collectAsState()
+    val loaded by remember(route) {
+        when (route.place) {
+            Place.ARTIST -> library.artistSongs(route.id)
+            Place.MOOD, Place.GENRE -> library.tagSongs(route.id)
+            else -> library.playlistSongs(route.id)
+        }
+    }.collectAsState(initial = null)
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(emptyList<Long>()) }
 
@@ -139,7 +149,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
     }
 }
 
-/** Where the AI's description goes once songs are sorted. */
+/** Where the AI's description goes once it can write one. */
 @Composable
 private fun DescriptionCard(onEdit: () -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(top = 16.dp), RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer) {

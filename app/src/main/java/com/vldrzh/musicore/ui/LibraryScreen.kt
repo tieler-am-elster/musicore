@@ -50,8 +50,11 @@ import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibraryGroup
 
-private enum class Shelf(@StringRes val label: Int) {
-    COLLECTIONS(R.string.collections), MOODS(R.string.moods), GENRES(R.string.genres), ARTISTS(R.string.artists)
+private enum class Shelf(@StringRes val label: Int, val place: Place) {
+    COLLECTIONS(R.string.collections, Place.PLAYLIST),
+    MOODS(R.string.moods, Place.MOOD),
+    GENRES(R.string.genres, Place.GENRE),
+    ARTISTS(R.string.artists, Place.ARTIST),
 }
 
 private data class Tile(val place: Place, val group: LibraryGroup)
@@ -60,18 +63,16 @@ private data class Tile(val place: Place, val group: LibraryGroup)
 fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, actions: AppActions) {
     val playlists by library.playlists.collectAsState()
     val artists by library.artists.collectAsState()
+    val moods by library.moods.collectAsState()
+    val genres by library.genres.collectAsState()
     var shelf by rememberSaveable { mutableStateOf(Shelf.COLLECTIONS) }
     var query by rememberSaveable { mutableStateOf("") }
     val search = query.trim()
-    val tiles = remember(playlists, artists, shelf, search) {
-        val collections = playlists.orEmpty().map { Tile(Place.PLAYLIST, it) }
-        val people = artists.orEmpty().map { Tile(Place.ARTIST, it) }
-        when {
-            search.isNotEmpty() -> (collections + people).filter { it.group.name.contains(search, ignoreCase = true) }
-            shelf == Shelf.COLLECTIONS -> collections
-            shelf == Shelf.ARTISTS -> people
-            else -> emptyList()
-        }
+    val groups = listOf(playlists, moods, genres, artists) // In the order of Shelf.
+    val tiles = remember(groups, shelf, search) {
+        Shelf.entries.filter { search.isNotEmpty() || it == shelf }
+            .flatMap { from -> groups[from.ordinal].orEmpty().map { Tile(from.place, it) } }
+            .filter { it.group.name.contains(search, ignoreCase = true) }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -95,7 +96,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
                 }
             }
             when {
-                playlists == null || artists == null -> Unit // Still reading the database.
+                groups.any { it == null } -> Unit // Still reading the database.
                 tiles.isNotEmpty() -> LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
@@ -110,18 +111,24 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
                 artists.isNullOrEmpty() -> EmptyState(stringResource(R.string.library_empty)) {
                     Button({ actions.navigator.open(Route(Place.IMPORT)) }) { Text(stringResource(R.string.import_music)) }
                 }
-                shelf == Shelf.MOODS -> EmptyState(stringResource(R.string.moods_empty))
-                shelf == Shelf.GENRES -> EmptyState(stringResource(R.string.genres_empty))
+                shelf == Shelf.MOODS -> EmptyState(stringResource(R.string.moods_empty)) { SortButton(actions) }
+                shelf == Shelf.GENRES -> EmptyState(stringResource(R.string.genres_empty)) { SortButton(actions) }
                 else -> EmptyState(stringResource(R.string.collections_empty))
             }
         }
         AddMenu(
             Modifier.align(Alignment.BottomEnd),
             onAsk = { assistant.show(Example.CHANGES); actions.navigator.home(Tab.ASSISTANT) },
+            onSort = { actions.navigator.open(Route(Place.SORT)) },
             onImport = { actions.navigator.open(Route(Place.IMPORT)) },
             onCreate = actions.notBuiltYet,
         )
     }
+}
+
+@Composable
+private fun SortButton(actions: AppActions) {
+    Button({ actions.navigator.open(Route(Place.SORT)) }) { Text(stringResource(R.string.sort_with_ai)) }
 }
 
 @Composable
@@ -154,7 +161,7 @@ private fun GroupTile(index: Int, group: LibraryGroup, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AddMenu(modifier: Modifier, onAsk: () -> Unit, onImport: () -> Unit, onCreate: () -> Unit) {
+private fun AddMenu(modifier: Modifier, onAsk: () -> Unit, onSort: () -> Unit, onImport: () -> Unit, onCreate: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     BackHandler(open) { open = false }
     val label = stringResource(if (open) R.string.close_menu else R.string.open_menu)
@@ -170,6 +177,7 @@ private fun AddMenu(modifier: Modifier, onAsk: () -> Unit, onImport: () -> Unit,
     ) {
         val items = listOf(
             Triple(R.string.ask_ai_organise, Icons.Spark, onAsk),
+            Triple(R.string.sort_with_ai, Icons.Refresh, onSort),
             Triple(R.string.import_music, Icons.Import, onImport),
             Triple(R.string.new_collection, Icons.Plus, onCreate),
         )

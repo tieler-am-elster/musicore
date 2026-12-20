@@ -63,7 +63,7 @@
     <string name="moods">Moods</string>
     <string name="genres">Genres</string>
     <string name="artists">Artists</string>
-    <string name="search_hint">Search collections and artists</string>
+    <string name="search_hint">Search collections, artists, genres</string>
     <string name="clear_search">Clear search</string>
     <string name="search_empty">Nothing in your library matches “%1$s”.</string>
     <string name="library_empty">Your library is empty. Import your music to fill it.</string>
@@ -78,7 +78,7 @@
     <!-- Collection -->
     <string name="more_options">More options</string>
     <string name="ai">AI</string>
-    <string name="no_description">No description yet. The AI writes one after it has sorted these songs.</string>
+    <string name="no_description">No description yet. The AI can\'t write these yet.</string>
     <string name="edit_with_ai">Edit with AI</string>
     <string name="no_album">No album</string>
     <string name="select_label">Select %1$s</string>
@@ -114,21 +114,45 @@
     <string name="known_songs">Already here</string>
     <string name="playlists">Playlists</string>
     <string name="review">Review</string>
-    <string name="review_intro">Your playlists are now collections. The AI will sort songs into more of them later.</string>
+    <string name="review_intro">Your playlists are now collections. Next, the AI can sort the songs into moods and genres.</string>
     <string name="start_over">Start over</string>
-    <string name="open_library">Open library</string>
+
+    <!-- Sorting -->
+    <string name="sort_with_ai">Sort with AI</string>
+    <string name="sort_intro">The AI gives every song its genres, moods and a feel for energy, tempo and complexity. You see the estimated cost before anything starts.</string>
+    <string name="sort_running">%1$s is sorting your songs.</string>
+    <string name="sort_all_done">Every song is sorted.</string>
+    <string name="sort_background">You can leave this screen. The sort keeps running and resumes if the app closes.</string>
+    <string name="sort_capped">The last run stopped at your spending cap. Sort again to go on.</string>
+    <string name="sort_songs">Sort songs</string>
+    <string name="stop">Stop</string>
+    <string name="start">Start</string>
+    <string name="cancel">Cancel</string>
+    <string name="add_key">Add API key</string>
+    <string name="key_missing">Enter your OpenRouter API key in Settings first.</string>
+    <string name="no_connection">Musicore couldn\'t reach OpenRouter.</string>
+    <string name="offer_title">Sort %1$d songs?</string>
+    <string name="offer_text">%1$s will get their titles, artists, albums and years. Estimated cost: %2$s. The run stops at %3$s.</string>
+    <string name="songs_label">Songs</string>
+    <string name="sorted_label">Sorted</string>
+    <string name="spent_now">Spent</string>
+    <string name="spent_last">Last run</string>
+    <string name="sorted_latest">Latest results</string>
+    <string name="scales">energy %1$d, tempo %2$d, complexity %3$d, variation %4$d, density %5$d</string>
+    <string name="guess"> (a guess)</string>
 
     <!-- Settings -->
     <string name="ai_provider">AI provider</string>
     <string name="provider">Provider</string>
     <string name="api_key">API key</string>
-    <string name="api_key_note">You can enter a key once the AI is connected.</string>
-    <string name="models">Models</string>
-    <string name="chat_model">Chat model</string>
-    <string name="chat_model_detail">For the assistant. A small, cheap model is enough.</string>
+    <string name="api_key_note">Stored encrypted, on this phone only.</string>
     <string name="sorting_model">Sorting model</string>
-    <string name="sorting_model_detail">For bulk sorting and descriptions.</string>
-    <string name="not_set">Not set</string>
+    <string name="key_saved">API key (saved)</string>
+    <string name="cap">Spending cap per run, US dollars</string>
+    <string name="cap_invalid">The spending cap must be a number above zero.</string>
+    <string name="save_settings">Save</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="sort_detail">Moods and genres for every song</string>
     <string name="playback">Playback</string>
     <string name="open_songs_in">Open songs in</string>
     <string name="playback_note">The other player stays one tap away in the arrow menu on every card.</string>

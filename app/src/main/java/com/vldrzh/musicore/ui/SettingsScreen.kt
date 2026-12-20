@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,34 +31,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.SortViewModel
 
 @Composable
-fun SettingsScreen(library: LibraryViewModel, actions: AppActions) {
-    Column(Modifier.navigationBarsPadding()) {
+fun SettingsScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActions) {
+    Column(Modifier.navigationBarsPadding().imePadding()) {
         TopBar(stringResource(R.string.settings), onBack = actions.navigator::back)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Read-only until a model can be connected, so nobody types a key that goes nowhere.
             Section(R.string.ai_provider, padded = true) {
                 OutlinedTextField(
-                    "OpenRouter", {}, Modifier.fillMaxWidth(), enabled = false, shape = RoundedCornerShape(12.dp),
+                    "OpenRouter", {}, Modifier.fillMaxWidth(), readOnly = true, shape = RoundedCornerShape(12.dp),
                     label = { Text(stringResource(R.string.provider)) },
                 )
                 OutlinedTextField(
-                    "", {}, Modifier.fillMaxWidth(), enabled = false, shape = RoundedCornerShape(12.dp),
-                    label = { Text(stringResource(R.string.api_key)) },
+                    sort.keyInput, { sort.keyInput = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp),
+                    label = { Text(stringResource(if (sort.hasKey) R.string.key_saved else R.string.api_key)) },
                     supportingText = { Text(stringResource(R.string.api_key_note)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
-            }
-            Section(R.string.models) {
-                SettingRow(R.string.chat_model, R.string.chat_model_detail) { NotSet() }
-                SettingRow(R.string.sorting_model, R.string.sorting_model_detail) { NotSet() }
+                OutlinedTextField(
+                    sort.modelInput, { sort.modelInput = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp),
+                    label = { Text(stringResource(R.string.sorting_model)) },
+                )
+                OutlinedTextField(
+                    sort.capInput, { sort.capInput = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp),
+                    label = { Text(stringResource(R.string.cap)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                sort.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                val saved = stringResource(R.string.settings_saved)
+                Button({ if (sort.saveSettings()) actions.notify(saved, null) }, Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.save_settings))
+                }
             }
             Section(R.string.playback, padded = true) {
                 Text(stringResource(R.string.open_songs_in), style = MaterialTheme.typography.titleMedium)
@@ -76,6 +93,7 @@ fun SettingsScreen(library: LibraryViewModel, actions: AppActions) {
             }
             Section(R.string.library) {
                 SettingRow(R.string.import_music, R.string.import_detail, { actions.navigator.open(Route(Place.IMPORT)) }) { Arrow() }
+                SettingRow(R.string.sort_with_ai, R.string.sort_detail, { actions.navigator.open(Route(Place.SORT)) }) { Arrow() }
                 SettingRow(R.string.backup, R.string.backup_detail, actions.notBuiltYet) { Arrow() }
             }
         }
@@ -111,10 +129,6 @@ private fun SettingRow(@StringRes title: Int, @StringRes detail: Int, onClick: (
         trailing()
     }
 }
-
-@Composable
-private fun NotSet() =
-    Badge(stringResource(R.string.not_set), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
 
 @Composable
 private fun Arrow() = Icon(Icons.Forward, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

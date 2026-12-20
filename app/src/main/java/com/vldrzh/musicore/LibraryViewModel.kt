@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.vldrzh.musicore.data.ImportResult
 import com.vldrzh.musicore.data.LibraryGroup
 import com.vldrzh.musicore.data.LibrarySong
+import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.metrolist.InvalidBackupException
 import com.vldrzh.musicore.metrolist.MetrolistBackupReader
 import java.io.IOException
@@ -42,10 +43,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     // Null until the first read, so that screens don't flash their empty state.
     val playlists: StateFlow<List<LibraryGroup>?> = dao.playlists().shared()
     val artists: StateFlow<List<LibraryGroup>?> = dao.artists().shared()
+    val moods: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.MOOD).shared()
+    val genres: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.GENRE).shared()
     val savedSongs: StateFlow<List<LibrarySong>?> = dao.savedSongs().shared()
+
+    val trackCount = database.musicDao().trackCount()
 
     fun playlistSongs(id: Long) = dao.playlistSongs(id)
     fun artistSongs(id: Long) = dao.artistSongs(id)
+    fun tagSongs(id: Long) = dao.tagSongs(id)
 
     fun setSaved(songs: List<LibrarySong>, saved: Boolean) {
         // SQLite limits how many values one statement takes.

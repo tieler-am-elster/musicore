@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -306,3 +307,22 @@ fun RowText(title: String, detail: String, modifier: Modifier = Modifier, maxLin
 }
 
 fun LibrarySong.detail(): String = if (album == null) artist else "$artist · $album"
+
+fun number(value: Int): String = "%,d".format(value)
+
+/** A figure with its label, in a row of such tiles. */
+@Composable
+fun Stat(value: String, label: String, modifier: Modifier) {
+    Surface(modifier, RoundedCornerShape(16.dp), MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(12.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The main button at the bottom of a step-by-step screen. */
+@Composable
+fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.height(56.dp), enabled, contentPadding = PaddingValues(horizontal = 32.dp)) { Text(text, fontSize = 16.sp) }
+}

@@ -4,7 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A playlist or an artist, as the library shows it. */
+/** A playlist, artist, mood or genre, as the library shows it. */
 data class LibraryGroup(
     val id: Long,
     val name: String,
@@ -57,6 +57,20 @@ interface LibraryDao {
         WHERE t.liked ORDER BY t.title COLLATE NOCASE""",
     )
     fun savedSongs(): Flow<List<LibrarySong>>
+
+    /** Moods or genres, as [TagKind] names them, the most used first. */
+    @Query(
+        """SELECT g.id, g.name, COUNT(*) AS songs, NULL AS youtubeId FROM tags g
+        JOIN track_tags tt ON tt.tagId = g.id WHERE g.kind = :kind GROUP BY g.id ORDER BY songs DESC, g.name COLLATE NOCASE""",
+    )
+    fun tags(kind: String): Flow<List<LibraryGroup>>
+
+    @Query(
+        """SELECT t.id, t.videoId, t.title, ar.name AS artist, al.title AS album, t.liked FROM track_tags tt
+        JOIN tracks t ON t.id = tt.trackId JOIN artists ar ON ar.id = t.artistId LEFT JOIN albums al ON al.id = t.albumId
+        WHERE tt.tagId = :id ORDER BY ar.name COLLATE NOCASE, al.title COLLATE NOCASE, t.trackNumber, t.title COLLATE NOCASE""",
+    )
+    fun tagSongs(id: Long): Flow<List<LibrarySong>>
 
     @Query("UPDATE tracks SET liked = :liked WHERE id IN (:ids)")
     suspend fun setLiked(ids: List<Long>, liked: Boolean)

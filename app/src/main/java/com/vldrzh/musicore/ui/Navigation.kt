@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 
 enum class Tab { ASSISTANT, LIBRARY, SAVED }
 
-enum class Place { HOME, PLAYLIST, ARTIST, IMPORT, SETTINGS }
+enum class Place { HOME, PLAYLIST, ARTIST, MOOD, GENRE, IMPORT, SORT, SETTINGS }
 
 data class Route(val place: Place, val id: Long = 0)
 

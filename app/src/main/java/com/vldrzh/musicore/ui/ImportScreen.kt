@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -89,9 +88,10 @@ fun ImportScreen(library: LibraryViewModel, actions: AppActions) {
                 2 -> BigButton(stringResource(R.string.review), enabled = state is ImportState.Done) { reviewing = true }
                 else -> {
                     TextButton(startOver, Modifier.height(56.dp)) { Text(stringResource(R.string.start_over), fontSize = 16.sp) }
-                    BigButton(stringResource(R.string.open_library)) {
+                    BigButton(stringResource(R.string.sort_with_ai)) {
                         startOver()
                         actions.navigator.home(Tab.LIBRARY)
+                        actions.navigator.open(Route(Place.SORT))
                     }
                 }
             }
@@ -150,20 +150,10 @@ private fun Progress(state: ImportState) {
         } else {
             LinearWavyProgressIndicator({ 1f }, bar)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat(result.newTracks, stringResource(R.string.new_songs), Modifier.weight(1f))
-                Stat(result.knownTracks, stringResource(R.string.known_songs), Modifier.weight(1f))
-                Stat(result.playlists, stringResource(R.string.playlists), Modifier.weight(1f))
+                Stat(number(result.newTracks), stringResource(R.string.new_songs), Modifier.weight(1f))
+                Stat(number(result.knownTracks), stringResource(R.string.known_songs), Modifier.weight(1f))
+                Stat(number(result.playlists), stringResource(R.string.playlists), Modifier.weight(1f))
             }
-        }
-    }
-}
-
-@Composable
-private fun Stat(number: Int, label: String, modifier: Modifier) {
-    Surface(modifier, RoundedCornerShape(16.dp), MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(12.dp)) {
-            Text("%,d".format(number), style = MaterialTheme.typography.headlineSmall)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -181,16 +171,11 @@ private fun Review(playlists: List<LibraryGroup>) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(playlist.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Badge("%,d".format(playlist.songs), scheme.secondaryContainer, scheme.onSecondaryContainer)
+                    Badge(number(playlist.songs), scheme.secondaryContainer, scheme.onSecondaryContainer)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.height(56.dp), enabled, contentPadding = PaddingValues(horizontal = 32.dp)) { Text(text, fontSize = 16.sp) }
 }
 
 // Some file providers report zips under the older or the generic type.

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.SortViewModel
 import kotlinx.coroutines.launch
 
 /** What every screen can ask of the app around it. */
@@ -48,7 +49,7 @@ class AppActions(
 )
 
 @Composable
-fun MusicoreApp(library: LibraryViewModel, assistant: AssistantViewModel) {
+fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: AssistantViewModel) {
     val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -74,7 +75,7 @@ fun MusicoreApp(library: LibraryViewModel, assistant: AssistantViewModel) {
     BackHandler(navigator.canGoBack) { navigator.back() }
 
     val route = navigator.route
-    val fullScreen = route.place == Place.IMPORT || route.place == Place.SETTINGS
+    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -98,9 +99,10 @@ fun MusicoreApp(library: LibraryViewModel, assistant: AssistantViewModel) {
                             Tab.LIBRARY -> LibraryScreen(library, assistant, actions)
                             Tab.SAVED -> SavedScreen(library, actions)
                         }
-                        Place.PLAYLIST, Place.ARTIST -> CollectionScreen(library, assistant, shown, actions)
+                        Place.PLAYLIST, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
-                        Place.SETTINGS -> SettingsScreen(library, actions)
+                        Place.SORT -> SortScreen(library, sort, actions)
+                        Place.SETTINGS -> SettingsScreen(library, sort, actions)
                     }
                 }
             }

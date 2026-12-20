@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.androidx.work.runtime)
     ksp(libs.androidx.room.compiler)
 
     androidTestImplementation(libs.androidx.test.runner)

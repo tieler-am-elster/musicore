@@ -7,6 +7,8 @@
         <package android:name="com.google.android.apps.youtube.music" />
     </queries>
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".MusicoreApplication"
         android:icon="@mipmap/ic_launcher"
