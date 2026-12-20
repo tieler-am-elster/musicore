@@ -10,6 +10,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun musicDao(): MusicDao
     abstract fun importDao(): ImportDao
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         fun open(context: Context, name: String = "musicore.db"): MusicDatabase =

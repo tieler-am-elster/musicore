@@ -1,10 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Musicore</string>
-    <string name="hello">Hello from Musicore</string>
-    <string name="library_size">Songs: %1$d, playlists: %2$d</string>
-    <string name="import_backup">Import Metrolist backup</string>
-    <string name="import_done">Import finished. New songs: %1$d, already here: %2$d, playlists: %3$d</string>
+
+    <string name="back">Back</string>
+    <string name="undo">Undo</string>
+    <string name="all">All</string>
+    <string name="assistant">Assistant</string>
+    <string name="library">Library</string>
+    <string name="saved">Saved</string>
+    <string name="settings">Settings</string>
+    <string name="not_built">This part isn\'t built yet.</string>
+    <string name="no_player">No app on this phone can open that link.</string>
+    <string name="open_in">Open in %1$s</string>
+    <string name="open_label">Open %1$s in a player</string>
+    <string name="other_players">More ways to open</string>
+    <string name="search">Search</string>
+    <string name="search_in">Search in %1$s</string>
+    <string name="copy_link">Copy link</string>
+    <string name="link_copied">Link copied</string>
+    <string name="save">Save to favourites</string>
+    <plurals name="songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+
+    <!-- Assistant -->
+    <string name="chat_history">Chat history</string>
+    <string name="ask_hint">Ask for music or edit your library</string>
+    <string name="send">Send</string>
+    <string name="not_connected">I\'m not connected to a model yet, so I can\'t answer this. The chips below show what my answers will look like.</string>
+    <string name="example_note">Example conversation. The assistant isn\'t connected to a model yet.</string>
+    <string name="example_picks">Three picks from your library, all instrumental with slow builds.</string>
+    <string name="example_picks_source">Searched your library: Focus, no vocals</string>
+    <string name="example_discover">Yes. Try Year of No Light, album Ausserwelt. It is close in sound but leans into more progressive song structures.</string>
+    <string name="example_discover_reason">Post-metal with a krautrock pulse. Longer builds than Russian Circles and more changes of direction.</string>
+    <string name="example_discover_note">One suggestion is outside your library. I did not find a close match in it.</string>
+    <string name="example_added">Saved to your Inbox. The AI sorts it at the next library check.</string>
+    <string name="example_changes">Here is what I would change. Nothing happens until you apply it.</string>
+    <string name="example_applied">Done. Deep writing now holds 9 albums.</string>
+    <string name="example_discarded">Okay, I left the library as it was.</string>
+    <string name="example_changes_title">3 changes to Focus</string>
+    <string name="example_applied_title">3 changes applied</string>
+    <string name="example_change_1">Rename category</string>
+    <string name="example_change_1_detail">Writing → Deep writing, in Focus</string>
+    <string name="example_change_2">Move 3 albums</string>
+    <string name="example_change_2_detail">Stars of the Lid and 2 more → Ambient</string>
+    <string name="example_change_3">Update the description</string>
+    <string name="example_change_3_detail">The AI rewrites it after the move</string>
+    <string name="album_of">%1$s · Album</string>
+    <string name="not_in_library">Not in your library</string>
+    <string name="add_to_library">Add to library</string>
+    <string name="added">Added</string>
+    <string name="ai_proposal">AI proposal</string>
+    <string name="apply">Apply</string>
+    <string name="discard">Discard</string>
+    <string name="show_again">Show again</string>
+    <string name="applied_note">Applied. Your manual edits stay locked.</string>
+    <string name="discarded_note">Nothing was changed.</string>
+
+    <!-- Library -->
+    <string name="collections">Collections</string>
+    <string name="moods">Moods</string>
+    <string name="genres">Genres</string>
+    <string name="artists">Artists</string>
+    <string name="search_hint">Search collections and artists</string>
+    <string name="clear_search">Clear search</string>
+    <string name="search_empty">Nothing in your library matches “%1$s”.</string>
+    <string name="library_empty">Your library is empty. Import your music to fill it.</string>
+    <string name="collections_empty">No collections yet. Your playlists show up here when you import them.</string>
+    <string name="moods_empty">Moods show up here once the AI has sorted your songs.</string>
+    <string name="genres_empty">Genres show up here once the AI has sorted your songs.</string>
+    <string name="open_menu">Add or organise</string>
+    <string name="close_menu">Close menu</string>
+    <string name="ask_ai_organise">Ask the AI to organise</string>
+    <string name="new_collection">New collection</string>
+
+    <!-- Collection -->
+    <string name="more_options">More options</string>
+    <string name="ai">AI</string>
+    <string name="no_description">No description yet. The AI writes one after it has sorted these songs.</string>
+    <string name="edit_with_ai">Edit with AI</string>
+    <string name="no_album">No album</string>
+    <string name="select_label">Select %1$s</string>
+    <string name="selected">%1$d selected</string>
+    <string name="move_with_ai">Move with AI</string>
+    <string name="add_to_saved">Add to Saved</string>
+    <string name="clear_selection">Clear selection</string>
+    <plurals name="added_to_saved">
+        <item quantity="one">%1$d song is in Saved</item>
+        <item quantity="other">%1$d songs are in Saved</item>
+    </plurals>
+
+    <!-- Saved -->
+    <string name="saved_intro">Songs you marked as favourites. %1$d saved.</string>
+    <string name="saved_empty">Nothing saved here. Songs you liked in Metrolist come in with an import.</string>
+    <string name="remove_label">Remove %1$s from Saved</string>
+    <string name="removed">Removed %1$s from Saved</string>
+
+    <!-- Import -->
+    <string name="import_music">Import music</string>
+    <string name="step">Step %1$d of 3</string>
+    <string name="import_intro">Choose where your music comes from. Importing again adds what\'s new.</string>
+    <string name="metrolist">Metrolist</string>
+    <string name="metrolist_source">A backup file exported from the app</string>
+    <string name="youtube_music">YouTube Music</string>
+    <string name="youtube_source">Google Takeout files. Not built yet.</string>
+    <string name="import_privacy">The import stays on this phone. Nothing is sent anywhere.</string>
+    <string name="choose_backup">Choose backup file</string>
+    <string name="importing">Reading your backup and adding what\'s new.</string>
+    <string name="import_finished">Import finished.</string>
     <string name="import_failed">The import failed, and nothing was changed.</string>
+    <string name="new_songs">New songs</string>
+    <string name="known_songs">Already here</string>
+    <string name="playlists">Playlists</string>
+    <string name="review">Review</string>
+    <string name="review_intro">Your playlists are now collections. The AI will sort songs into more of them later.</string>
+    <string name="start_over">Start over</string>
+    <string name="open_library">Open library</string>
+
+    <!-- Settings -->
+    <string name="ai_provider">AI provider</string>
+    <string name="provider">Provider</string>
+    <string name="api_key">API key</string>
+    <string name="api_key_note">You can enter a key once the AI is connected.</string>
+    <string name="models">Models</string>
+    <string name="chat_model">Chat model</string>
+    <string name="chat_model_detail">For the assistant. A small, cheap model is enough.</string>
+    <string name="sorting_model">Sorting model</string>
+    <string name="sorting_model_detail">For bulk sorting and descriptions.</string>
+    <string name="not_set">Not set</string>
+    <string name="playback">Playback</string>
+    <string name="open_songs_in">Open songs in</string>
+    <string name="playback_note">The other player stays one tap away in the arrow menu on every card.</string>
+    <string name="import_detail">From a Metrolist backup</string>
+    <string name="backup">Back up and restore</string>
+    <string name="backup_detail">One file with your library and saved songs</string>
+
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

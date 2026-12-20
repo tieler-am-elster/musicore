@@ -1,0 +1,128 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package com.vldrzh.musicore.ui
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.vldrzh.musicore.LibraryViewModel
+import com.vldrzh.musicore.Player
+import com.vldrzh.musicore.R
+import kotlinx.coroutines.launch
+
+/** What every screen can ask of the app around it. */
+class AppActions(
+    val navigator: Navigator,
+    /** Opens a link in the given player, or in the preferred one. */
+    val play: (Uri, Player?) -> Unit,
+    /** Shows a short message, with an undo button when there is something to undo. */
+    val notify: (message: String, undo: (() -> Unit)?) -> Unit,
+    val notBuiltYet: () -> Unit,
+)
+
+@Composable
+fun MusicoreApp(library: LibraryViewModel, assistant: AssistantViewModel) {
+    val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val undoLabel = stringResource(R.string.undo)
+    val noPlayer = stringResource(R.string.no_player)
+    val notBuilt = stringResource(R.string.not_built)
+
+    fun notify(message: String, undo: (() -> Unit)?) {
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = snackbar.showSnackbar(message, undoLabel.takeIf { undo != null }, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) undo?.invoke()
+        }
+    }
+    val actions = AppActions(
+        navigator = navigator,
+        play = { link, player -> if (!(player ?: library.player).open(context, link)) notify(noPlayer, null) },
+        notify = ::notify,
+        notBuiltYet = { notify(notBuilt, null) },
+    )
+
+    BackHandler(navigator.canGoBack) { navigator.back() }
+
+    val route = navigator.route
+    val fullScreen = route.place == Place.IMPORT || route.place == Place.SETTINGS
+    Scaffold(
+        bottomBar = { if (!fullScreen) NavigationBar(navigator) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        // Keeps each screen's scroll position and filters while another one is in front.
+        val states = rememberSaveableStateHolder()
+        val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        AnimatedContent(
+            navigator.tab to route,
+            Modifier.padding(padding).consumeWindowInsets(padding),
+            transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
+            label = "screen",
+        ) { (tab, shown) ->
+            states.SaveableStateProvider("$tab/$shown") {
+                Box(Modifier.fillMaxSize()) {
+                    when (shown.place) {
+                        Place.HOME -> when (tab) {
+                            Tab.ASSISTANT -> AssistantScreen(assistant, library.player, actions)
+                            Tab.LIBRARY -> LibraryScreen(library, assistant, actions)
+                            Tab.SAVED -> SavedScreen(library, actions)
+                        }
+                        Place.PLAYLIST, Place.ARTIST -> CollectionScreen(library, assistant, shown, actions)
+                        Place.IMPORT -> ImportScreen(library, actions)
+                        Place.SETTINGS -> SettingsScreen(library, actions)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationBar(navigator: Navigator) {
+    ShortNavigationBar {
+        for (tab in Tab.entries) {
+            val (icon, label) = when (tab) {
+                Tab.ASSISTANT -> Icons.Assistant to R.string.assistant
+                Tab.LIBRARY -> Icons.Library to R.string.library
+                Tab.SAVED -> Icons.Heart to R.string.saved
+            }
+            ShortNavigationBarItem(
+                selected = navigator.tab == tab,
+                onClick = { navigator.select(tab) },
+                icon = { Icon(icon, null) },
+                label = { Text(stringResource(label)) },
+            )
+        }
+    }
+}

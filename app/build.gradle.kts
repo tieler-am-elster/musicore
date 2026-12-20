@@ -16,6 +16,17 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+    }
+
+    buildTypes {
+        debug {
+            // -PappIdSuffix=.ui installs a branch's build next to the real app, with its own database.
+            providers.gradleProperty("appIdSuffix").orNull?.let {
+                applicationIdSuffix = it
+                manifestPlaceholders["appLabel"] = "Musicore $it"
+            }
+        }
     }
 
     compileOptions {

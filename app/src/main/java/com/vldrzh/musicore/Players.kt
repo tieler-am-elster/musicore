@@ -1,0 +1,49 @@
+package com.vldrzh.musicore
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.net.toUri
+
+/** The apps that can play a song for Musicore. */
+enum class Player(val label: String, private val packageName: String) {
+    METROLIST("Metrolist", "com.metrolist.music"),
+    YT_MUSIC("YT Music", "com.google.android.apps.youtube.music");
+
+    val other: Player get() = if (this == METROLIST) YT_MUSIC else METROLIST
+
+    /** Opens [link] in this player, or lets Android choose an app when the player can't take it. */
+    fun open(context: Context, link: Uri): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(Intent(intent).setPackage(packageName))
+            true
+        } catch (e: ActivityNotFoundException) {
+            try {
+                context.startActivity(intent)
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            }
+        }
+    }
+}
+
+object Links {
+    private const val BASE = "https://music.youtube.com"
+
+    fun song(videoId: String): Uri = link("watch", "v", videoId)
+    fun playlist(id: String): Uri = link("playlist", "list", id)
+    fun artist(channelId: String): Uri = BASE.toUri().buildUpon().appendPath("channel").appendPath(channelId).build()
+    fun search(query: String): Uri = link("search", "q", query)
+
+    fun copy(context: Context, link: Uri) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", link.toString()))
+    }
+
+    private fun link(path: String, key: String, value: String): Uri =
+        BASE.toUri().buildUpon().appendPath(path).appendQueryParameter(key, value).build()
+}

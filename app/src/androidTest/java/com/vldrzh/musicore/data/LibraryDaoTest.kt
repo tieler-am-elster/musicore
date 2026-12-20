@@ -1,0 +1,83 @@
+package com.vldrzh.musicore.data
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.vldrzh.musicore.metrolist.MetrolistLibrary
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LibraryDaoTest {
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val name = "library-test.db"
+    private lateinit var db: MusicDatabase
+    private lateinit var dao: LibraryDao
+
+    @Before
+    fun setUp() = runBlocking {
+        context.deleteDatabase(name)
+        db = MusicDatabase.open(context, name)
+        dao = db.libraryDao()
+        val mono = MetrolistLibrary.Artist("Mono", "UC1")
+        val eno = MetrolistLibrary.Artist("Brian Eno", null)
+        val wind = MetrolistLibrary.Album("MPRE1", "Hymn to the Immortal Wind", 2009, mono)
+        db.importDao().importLibrary(
+            MetrolistLibrary(
+                songs = listOf(
+                    MetrolistLibrary.Song("v1", "Pure as Snow", mono, wind, 3, null, liked = true),
+                    MetrolistLibrary.Song("v2", "Ashes in the Snow", mono, wind, 1, null, liked = false),
+                    MetrolistLibrary.Song("v3", "1/1", eno, null, null, null, liked = false),
+                ),
+                playlists = listOf(
+                    MetrolistLibrary.Playlist("p1", "Writing", "PL1", listOf("v3", "v1", "v3")),
+                    MetrolistLibrary.Playlist("p2", "Empty", null, emptyList()),
+                ),
+            ),
+        )
+        Unit
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        context.deleteDatabase(name)
+    }
+
+    @Test
+    fun groupsCountTheirSongs() = runBlocking {
+        assertEquals(listOf("Empty" to 0, "Writing" to 3), dao.playlists().first().map { it.name to it.songs })
+        assertEquals(listOf("Mono" to 2, "Brian Eno" to 1), dao.artists().first().map { it.name to it.songs })
+        assertEquals(listOf("UC1", null), dao.artists().first().map { it.youtubeId })
+    }
+
+    @Test
+    fun playlistKeepsItsOrderAndRepeats() = runBlocking {
+        val id = dao.playlists().first().single { it.name == "Writing" }.id
+        assertEquals(listOf("1/1", "Pure as Snow", "1/1"), dao.playlistSongs(id).first().map { it.title })
+    }
+
+    @Test
+    fun artistSongsFollowTheAlbum() = runBlocking {
+        val id = dao.artists().first().first().id
+        assertEquals(listOf("Ashes in the Snow", "Pure as Snow"), dao.artistSongs(id).first().map { it.title })
+    }
+
+    @Test
+    fun savingAndRemovingChangesOnlyTheGivenSongs() = runBlocking {
+        val saved = dao.savedSongs().first().single()
+        assertEquals("Hymn to the Immortal Wind", saved.album)
+
+        val eno = dao.artistSongs(dao.artists().first().last().id).first().single()
+        dao.setLiked(listOf(eno.id), true)
+        assertEquals(listOf("1/1", "Pure as Snow"), dao.savedSongs().first().map { it.title })
+
+        dao.setLiked(listOf(saved.id), false)
+        assertEquals(listOf("1/1"), dao.savedSongs().first().map { it.title })
+    }
+}
