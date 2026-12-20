@@ -57,6 +57,8 @@ object YouTubeMusic {
             connection.readTimeout = 20_000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
+            // Android's own name gets search results without the links that identify artists and albums.
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0")
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
             if (connection.responseCode != 200) throw IOException("YouTube Music answered with error ${connection.responseCode}")
             connection.inputStream.use { it.readBytes().decodeToString() }
