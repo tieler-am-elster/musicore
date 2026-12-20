@@ -92,7 +92,7 @@
     <string name="moods">Moods</string>
     <string name="genres">Genres</string>
     <string name="artists">Artists</string>
-    <string name="search_hint">Search collections, artists, genres</string>
+    <string name="search_hint">Search songs, artists, collections</string>
     <string name="clear_search">Clear search</string>
     <string name="search_empty">Nothing in your library matches “%1$s”.</string>
     <string name="library_empty">Your library is empty. Import your music to fill it.</string>
@@ -124,6 +124,8 @@
     <string name="saved_intro">Songs you marked as favourites. %1$d saved.</string>
     <string name="saved_empty">Nothing saved here. Songs you liked in Metrolist come in with an import.</string>
     <string name="remove_label">Remove %1$s from Saved</string>
+    <string name="add_label">Add %1$s to Saved</string>
+    <string name="added_label">Added %1$s to Saved</string>
     <string name="removed">Removed %1$s from Saved</string>
 
     <!-- Import -->

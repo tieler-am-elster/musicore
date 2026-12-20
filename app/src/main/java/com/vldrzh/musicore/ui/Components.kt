@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -57,6 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vldrzh.musicore.LibraryViewModel
+import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
 import kotlin.math.PI
@@ -349,5 +352,25 @@ fun SelectionBar(count: Int, onClear: () -> Unit, actions: @Composable RowScope.
             actions(scheme.onTertiaryContainer)
             IconAction(Icons.Close, stringResource(R.string.clear_selection), onClear, scheme.onTertiaryContainer)
         }
+    }
+}
+
+/** A song with a heart that puts it in Saved or takes it out, and a button that opens it in a player. */
+@Composable
+fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, actions: AppActions, modifier: Modifier = Modifier) {
+    val message = stringResource(if (song.liked) R.string.removed else R.string.added_label, song.title)
+    Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SmallCover(song.id.toInt(), song.artist)
+        RowText(song.title, song.detail(), Modifier.weight(1f).padding(horizontal = 12.dp))
+        IconAction(
+            if (song.liked) Icons.HeartFilled else Icons.Heart,
+            stringResource(if (song.liked) R.string.remove_label else R.string.add_label, song.title),
+            {
+                library.setSaved(listOf(song), !song.liked)
+                actions.notify(message) { library.setSaved(listOf(song), song.liked) }
+            },
+            tint = if (song.liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        IconAction(Icons.Open, stringResource(R.string.open_label, song.title), { actions.play(Links.song(song.videoId), null) })
     }
 }

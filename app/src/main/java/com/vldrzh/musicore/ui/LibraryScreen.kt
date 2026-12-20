@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +78,8 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
             .flatMap { from -> groups[from.ordinal].orEmpty().map { Tile(from.place, it) } }
             .filter { it.group.name.contains(search, ignoreCase = true) }
     }
+    val songs = if (search.isEmpty()) emptyList() else library.songs.collectAsState().value
+    val foundSongs = remember(songs, search) { if (search.isEmpty()) emptyList() else songs.orEmpty().filter { it.matches(search) } }
 
     Box(Modifier.fillMaxSize()) {
         Column {
@@ -96,8 +102,8 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
                 }
             }
             when {
-                groups.any { it == null } -> Unit // Still reading the database.
-                tiles.isNotEmpty() -> LazyVerticalGrid(
+                groups.any { it == null } || songs == null -> Unit // Still reading the database.
+                tiles.isNotEmpty() || foundSongs.isNotEmpty() -> LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -105,6 +111,17 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, acti
                 ) {
                     itemsIndexed(tiles, key = { _, tile -> "${tile.place}${tile.group.id}" }) { index, tile ->
                         GroupTile(index, tile.group) { actions.navigator.open(Route(tile.place, tile.group.id)) }
+                    }
+                    if (foundSongs.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                stringResource(R.string.songs_label),
+                                Modifier.padding(top = 8.dp).semantics { heading() },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        items(foundSongs, key = { "song${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { HeartSongRow(it, library, actions) }
                     }
                 }
                 search.isNotEmpty() -> EmptyState(stringResource(R.string.search_empty, search))

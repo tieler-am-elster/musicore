@@ -82,6 +82,17 @@ class LibraryDaoTest {
     }
 
     @Test
+    fun searchFindsSongsByTitleArtistAndAlbum() = runBlocking {
+        val songs = dao.songs().first()
+        fun found(query: String) = songs.filter { it.matches(query) }.map { it.title }
+        assertEquals(listOf("1/1", "Ashes in the Snow", "Pure as Snow"), songs.map { it.title })
+        assertEquals(listOf("Ashes in the Snow", "Pure as Snow"), found("SNOW"))
+        assertEquals(listOf("Pure as Snow"), found("pure immortal mono"))
+        assertEquals(listOf("1/1"), found("eno"))
+        assertEquals(emptyList<String>(), found("eno snow"))
+    }
+
+    @Test
     fun sortedSongsShowUpUnderTheirTags() = runBlocking {
         val songs = db.sortDao().unsorted().associateBy { it.title }
         val sort = SongSort(listOf("Post-rock"), listOf("Focus", "Calm"), 2, 2, 3, 2, 4, "", true)

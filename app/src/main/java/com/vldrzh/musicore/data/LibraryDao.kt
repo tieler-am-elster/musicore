@@ -20,7 +20,12 @@ data class LibrarySong(
     val artist: String,
     val album: String?,
     val liked: Boolean,
-)
+) {
+    /** True when every word of [query] is in the title, artist or album. */
+    fun matches(query: String): Boolean = query.split(' ').all { word ->
+        title.contains(word, ignoreCase = true) || artist.contains(word, ignoreCase = true) || album?.contains(word, ignoreCase = true) == true
+    }
+}
 
 @Dao
 interface LibraryDao {
@@ -50,6 +55,13 @@ interface LibraryDao {
         WHERE t.artistId = :id ORDER BY al.year, al.title COLLATE NOCASE, t.trackNumber, t.title COLLATE NOCASE""",
     )
     fun artistSongs(id: Long): Flow<List<LibrarySong>>
+
+    /** The whole library. Search filters it in Kotlin, because SQLite ignores case only for English letters. */
+    @Query(
+        """SELECT t.id, t.videoId, t.title, ar.name AS artist, al.title AS album, t.liked FROM tracks t
+        JOIN artists ar ON ar.id = t.artistId LEFT JOIN albums al ON al.id = t.albumId ORDER BY t.title COLLATE NOCASE""",
+    )
+    fun songs(): Flow<List<LibrarySong>>
 
     @Query(
         """SELECT t.id, t.videoId, t.title, ar.name AS artist, al.title AS album, t.liked FROM tracks t

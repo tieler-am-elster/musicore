@@ -45,6 +45,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val artists: StateFlow<List<LibraryGroup>?> = dao.artists().shared()
     val moods: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.MOOD).shared()
     val genres: StateFlow<List<LibraryGroup>?> = dao.tags(TagKind.GENRE).shared()
+    val songs: StateFlow<List<LibrarySong>?> = dao.songs().shared()
     val savedSongs: StateFlow<List<LibrarySong>?> = dao.savedSongs().shared()
 
     val trackCount = database.musicDao().trackCount()
