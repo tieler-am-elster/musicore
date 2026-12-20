@@ -3,11 +3,9 @@ package com.vldrzh.musicore.sorting
 import com.vldrzh.musicore.data.SongInfo
 import com.vldrzh.musicore.data.SongSort
 import com.vldrzh.musicore.data.SortDao
-import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 
 enum class SortEnd { FINISHED, CAP_REACHED }
 
@@ -52,29 +50,15 @@ class SongSorter(
     }
 
     private suspend fun ask(batch: List<SongInfo>, genres: List<String>): Pair<Map<Long, SongSort>, Double> {
-        var attempt = 1
-        while (true) {
-            try {
-                val answer = model.complete(
-                    SortPrompt.SYSTEM,
-                    SortPrompt.user(batch, genres),
-                    SortPrompt.SCHEMA,
-                    batch.size * MAX_OUTPUT_PER_SONG,
-                )
-                return (answer.text?.let { SortPrompt.parse(it, batch) } ?: emptyMap()) to answer.cost
-            } catch (e: IOException) {
-                val mayPass = (e as? ModelException)?.retry ?: true
-                if (!mayPass || attempt == ATTEMPTS) throw e
-                delay(retryDelayMs * attempt)
-                attempt++
-            }
+        val answer = retrying(retryDelayMs) {
+            model.complete(SortPrompt.SYSTEM, SortPrompt.user(batch, genres), SortPrompt.SCHEMA, batch.size * MAX_OUTPUT_PER_SONG)
         }
+        return (answer.text?.let { SortPrompt.parse(it, batch) } ?: emptyMap()) to answer.cost
     }
 
     companion object {
         const val BATCH = 40
         private const val PARALLEL = 3
-        private const val ATTEMPTS = 3
         private const val GENRES_SENT = 80
 
         // Rough token counts, on the high side for real titles.

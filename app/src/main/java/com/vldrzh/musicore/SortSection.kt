@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.data.ResearchedArtist
 import com.vldrzh.musicore.data.SortedSong
 import java.util.Locale
 
@@ -29,8 +30,12 @@ import java.util.Locale
 fun SortSection(model: SortViewModel, tracks: Int) {
     val sorted by model.sortedCount.collectAsState(initial = 0)
     val examples by model.examples.collectAsState(initial = emptyList())
-    val run by remember(model) { model.run }.collectAsState(initial = null)
-    val current = run
+    val researchedCount by model.researchedCount.collectAsState(initial = 0)
+    val researched by model.researched.collectAsState(initial = emptyList())
+    val sort by remember(model) { model.run }.collectAsState(initial = null)
+    val research by remember(model) { model.researchRun }.collectAsState(initial = null)
+    val sortRun = sort
+    val researchRun = research
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -38,30 +43,32 @@ fun SortSection(model: SortViewModel, tracks: Int) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(R.string.sorted_size, sorted, tracks))
-        if (current?.active == true) {
-            if (current.total > 0) {
-                LinearProgressIndicator(progress = { current.sorted.toFloat() / current.total }, modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            Text(stringResource(R.string.sort_progress, current.sorted, current.total, money(current.spent)))
-            OutlinedButton(onClick = model::stop) { Text(stringResource(R.string.stop)) }
-        } else if (sorted < tracks) {
-            SortForm(model)
+        if (sortRun?.active == true) {
+            Progress(sortRun, R.string.sort_progress, model::stop)
+        } else if (researchRun?.active == true) {
+            Progress(researchRun, R.string.research_progress, model::stopResearch)
+        } else {
+            SortForm(model, canSort = sorted < tracks)
         }
-        if (current != null && !current.active) {
-            current.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            val ended = if (current.capReached) R.string.sort_capped else R.string.sort_ended
-            Text(stringResource(ended, current.sorted, money(current.spent)))
+        if (sortRun != null && !sortRun.active) {
+            Outcome(sortRun, R.string.sort_capped, R.string.sort_ended)
         }
         examples.forEach { Example(it) }
+
+        Text(stringResource(R.string.researched_size, researchedCount))
+        if (researchRun != null && !researchRun.active) {
+            Outcome(researchRun, R.string.research_capped, R.string.research_ended)
+        }
+        researched.forEach { Profile(it) }
     }
 
     model.offer?.let { offer ->
+        val title = if (offer.research) R.string.research_offer_title else R.string.offer_title
+        val text = if (offer.research) R.string.research_offer_text else R.string.offer_text
         AlertDialog(
             onDismissRequest = model::decline,
-            title = { Text(stringResource(R.string.offer_title, offer.songs)) },
-            text = { Text(stringResource(R.string.offer_text, offer.model, money(offer.estimate), money(offer.cap))) },
+            title = { Text(stringResource(title, offer.items)) },
+            text = { Text(stringResource(text, offer.model, money(offer.estimate), money(offer.cap))) },
             confirmButton = { TextButton(onClick = model::accept) { Text(stringResource(R.string.start)) } },
             dismissButton = { TextButton(onClick = model::decline) { Text(stringResource(R.string.cancel)) } },
         )
@@ -69,7 +76,24 @@ fun SortSection(model: SortViewModel, tracks: Int) {
 }
 
 @Composable
-private fun SortForm(model: SortViewModel) {
+private fun Progress(run: SortRun, label: Int, onStop: () -> Unit) {
+    if (run.total > 0) {
+        LinearProgressIndicator(progress = { run.sorted.toFloat() / run.total }, modifier = Modifier.fillMaxWidth())
+    } else {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    Text(stringResource(label, run.sorted, run.total, money(run.spent)))
+    OutlinedButton(onClick = onStop) { Text(stringResource(R.string.stop)) }
+}
+
+@Composable
+private fun Outcome(run: SortRun, capped: Int, ended: Int) {
+    run.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Text(stringResource(if (run.capReached) capped else ended, run.sorted, money(run.spent)))
+}
+
+@Composable
+private fun SortForm(model: SortViewModel, canSort: Boolean) {
     OutlinedTextField(
         value = model.keyInput,
         onValueChange = { model.keyInput = it },
@@ -94,7 +118,12 @@ private fun SortForm(model: SortViewModel) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    Button(onClick = model::prepare, enabled = !model.checking) { Text(stringResource(R.string.sort_songs)) }
+    if (canSort) {
+        Button(onClick = model::prepare, enabled = !model.checking) { Text(stringResource(R.string.sort_songs)) }
+    }
+    OutlinedButton(onClick = model::prepareResearch, enabled = !model.checking) {
+        Text(stringResource(R.string.research_trial))
+    }
     model.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
@@ -108,6 +137,16 @@ private fun Example(song: SortedSong) {
                 if (song.certain) "" else stringResource(R.string.guess),
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+@Composable
+private fun Profile(artist: ResearchedArtist) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(artist.name, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.confidence, artist.confidence), style = MaterialTheme.typography.labelSmall)
+        Text(artist.summary, style = MaterialTheme.typography.bodySmall)
+        Text(artist.dynamics, style = MaterialTheme.typography.bodySmall)
     }
 }
 
