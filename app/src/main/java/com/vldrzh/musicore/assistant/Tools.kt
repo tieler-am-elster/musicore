@@ -34,6 +34,8 @@ data class AssistantOptions(
     val showSearched: Boolean = true,
     /** Whether the model may know which songs are saved. */
     val includeSaved: Boolean = true,
+    /** Whether the model can search the web. */
+    val webSearch: Boolean = false,
 )
 
 /**

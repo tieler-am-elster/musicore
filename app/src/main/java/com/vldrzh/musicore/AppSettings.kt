@@ -41,6 +41,7 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
 
     // Assistant behaviour
     val lockEdits = Toggle(prefs, "lock_edits", true)
+    val webSearch = Toggle(prefs, "web_search", true)
     val addMusicDirectly = Toggle(prefs, "add_music_directly", false)
     val suggestOutside = Toggle(prefs, "suggest_outside", true)
     val newFindsToInbox = Toggle(prefs, "finds_to_inbox", true)
@@ -83,6 +84,7 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
             suggestOutside = prefs.getBoolean("suggest_outside", true),
             showSearched = prefs.getBoolean("show_searched", true),
             includeSaved = prefs.getBoolean("include_saved", true),
+            webSearch = prefs.getBoolean("web_search", true),
         )
 
         /** Whether music the user asks to add goes into the library at once, without Apply. Off unless they turn it on. */

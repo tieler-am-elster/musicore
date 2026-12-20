@@ -18,6 +18,7 @@ import com.vldrzh.musicore.assistant.OpenAiChat
 import com.vldrzh.musicore.assistant.Proposal
 import com.vldrzh.musicore.assistant.ProposalStatus
 import com.vldrzh.musicore.assistant.Reply
+import com.vldrzh.musicore.assistant.YouTubeCatalog
 import com.vldrzh.musicore.data.Chat
 import com.vldrzh.musicore.data.ChatStore
 import com.vldrzh.musicore.data.Chats
@@ -113,7 +114,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 val reply = withContext(Dispatchers.Default) {
                     val key = settings.apiKey ?: throw ModelException(app.getString(R.string.key_missing), retry = false)
                     val options = AppSettingsViewModel.assistantOptions(prefs)
-                    Assistant(OpenAiChat(key, settings.chatModel), dao.library(), SortPrompt.MOODS, options, settings.cap)
+                    Assistant(OpenAiChat(key, settings.chatModel, webSearch = options.webSearch), dao.library(), SortPrompt.MOODS, options, settings.cap, catalog = YouTubeCatalog)
                         .answer(history, chat.messages[at]) { step -> viewModelScope.launch { if (id in working) working = working + (id to step) } }
                 }
                 change(id) { it.copy(replies = it.replies + (at to reply), updatedAt = System.currentTimeMillis()) }

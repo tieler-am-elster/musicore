@@ -40,9 +40,27 @@ fun interface ChatService {
 }
 
 /** Talks to any endpoint that follows OpenAI's chat completions; OpenRouter unless [base] says otherwise. */
-class OpenAiChat(private val apiKey: String, private val model: String, private val base: String = OPENROUTER) : ChatService {
+class OpenAiChat(
+    private val apiKey: String,
+    private val model: String,
+    private val base: String = OPENROUTER,
+    /** Lets the model search the web, on OpenRouter's side, when it decides to. */
+    private val webSearch: Boolean = false,
+) : ChatService {
 
     override suspend fun next(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn {
+        if (webSearch) {
+            try {
+                return ask(messages, JsonArray(tools + WEB_SEARCH), mustCall)
+            } catch (e: ModelException) {
+                // A model or host that can't take the search tool still answers without it.
+                if (e.retry || e.message?.startsWith("The model service refused") != true) throw e
+            }
+        }
+        return ask(messages, tools, mustCall)
+    }
+
+    private suspend fun ask(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn {
         val choice = when (mustCall) {
             null -> JsonPrimitive("auto")
             ChatService.ANY_TOOL -> JsonPrimitive("required")
@@ -89,6 +107,12 @@ class OpenAiChat(private val apiKey: String, private val model: String, private 
     companion object {
         const val OPENROUTER = "https://openrouter.ai/api/v1"
         private const val MAX_TOKENS = 4_000
+
+        /** OpenRouter's own search tool: it runs there, and the model gets the results without a call from Musicore. */
+        private val WEB_SEARCH = buildJsonObject {
+            put("type", "openrouter:web_search")
+            put("parameters", buildJsonObject { put("max_results", 5) })
+        }
 
         fun read(status: Int, text: String): ModelTurn {
             val json = parseObject(text)
