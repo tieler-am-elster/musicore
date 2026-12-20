@@ -237,7 +237,7 @@
     <string name="ai_models_detail">OpenRouter, chat and sorting models</string>
     <string name="behaviour">Assistant behaviour</string>
     <string name="behaviour_detail">Previews, undo and locked edits</string>
-    <string name="playback_detail">Metrolist or YT Music</string>
+    <string name="playback_detail">Switch the player of choice</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_detail">What the AI provider receives</string>
 
@@ -323,7 +323,7 @@
     <string name="restore_file">Restore from file</string>
     <string name="sort_detail">Moods and genres for every song</string>
     <string name="playback">Playback</string>
-    <string name="open_songs_in">Open songs in</string>
+    <string name="open_songs_in">Music player</string>
     <string name="playback_note">The other player stays one tap away in the arrow menu on every card.</string>
     <string name="import_detail">From a Metrolist backup</string>
     <string name="backup">Back up and restore</string>
