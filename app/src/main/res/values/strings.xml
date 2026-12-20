@@ -317,6 +317,11 @@
     <string name="history_cleared">Chat history cleared</string>
 
     <string name="backup_section">Backup</string>
+    <string name="data_storage">Data and storage</string>
+    <string name="data_storage_detail">Backup, space used and caches</string>
+    <string name="not_active">Not active yet</string>
+    <string name="not_active_playback_note">Ask every time and the search link fallback are kept for later. For now a tap opens the song in your preferred player.</string>
+    <string name="not_active_privacy_note">Including saved songs, keeping history and deleting after some days are kept for later. For now no chat is deleted unless you clear the history.</string>
     <string name="backup_not_built">Not built yet</string>
     <string name="backup_not_built_note">Exporting and restoring will come later. Your library lives in this app\'s own storage until then.</string>
     <string name="export_backup">Export backup</string>

@@ -47,7 +47,7 @@ enum class SettingsPage(@StringRes val title: Int, @StringRes val detail: Int, v
     BEHAVIOUR(R.string.behaviour, R.string.behaviour_detail, Icons.Settings),
     PLAYBACK(R.string.open_songs_in, R.string.playback_detail, Icons.Open),
     PRIVACY(R.string.privacy, R.string.privacy_detail, Icons.Shield),
-    DATA(R.string.backup, R.string.backup_detail, Icons.Database),
+    DATA(R.string.data_storage, R.string.data_storage_detail, Icons.Database),
 }
 
 fun settingsRoute(page: SettingsPage) = Route(Place.SETTINGS, page.ordinal.toLong())
@@ -103,7 +103,7 @@ private val Hub = listOf(
         HubEntry(R.string.privacy, R.string.privacy_detail, Icons.Shield, settingsRoute(SettingsPage.PRIVACY)),
     ),
     R.string.group_storage to listOf(
-        HubEntry(R.string.backup, R.string.backup_detail, Icons.Database, settingsRoute(SettingsPage.DATA)),
+        HubEntry(R.string.data_storage, R.string.data_storage_detail, Icons.Database, settingsRoute(SettingsPage.DATA)),
     ),
 )
 
@@ -256,6 +256,7 @@ private fun PlaybackPage(library: LibraryViewModel, settings: AppSettingsViewMod
         switch(stringResource(R.string.search_fallback), stringResource(R.string.search_fallback_note), settings.searchFallback.value, settings.searchFallback::set)
         info(Icons.Info, stringResource(R.string.other_player_title), stringResource(R.string.other_player_note))
     }
+    SettingsGroup(null) { info(Icons.Info, stringResource(R.string.not_active), stringResource(R.string.not_active_playback_note)) }
 }
 
 @Composable
@@ -274,6 +275,7 @@ private fun PrivacyPage(assistant: AssistantViewModel, settings: AppSettingsView
             settings::nextHistoryDays,
         )
     }
+    SettingsGroup(null) { info(Icons.Info, stringResource(R.string.not_active), stringResource(R.string.not_active_privacy_note)) }
     val cleared = stringResource(R.string.history_cleared)
     SettingsButton(stringResource(R.string.clear_history), Icons.Delete, {
         actions.notify(cleared, assistant.deleteAll())
