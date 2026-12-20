@@ -11,6 +11,8 @@
     <string name="settings">Settings</string>
     <string name="not_built">This part isn\'t built yet.</string>
     <string name="no_player">No app on this phone can open that link.</string>
+    <string name="player_missing">%1$s isn\'t installed on this phone.</string>
+    <string name="open_with">Open with</string>
     <string name="open_in">Open in %1$s</string>
     <string name="open_label">Open %1$s in a player</string>
     <string name="other_players">More ways to open</string>
@@ -291,8 +293,8 @@
     <string name="when_opening">When opening</string>
     <string name="ask_every_time">Ask every time</string>
     <string name="ask_every_time_note">Choose a player on each tap</string>
-    <string name="search_fallback">Fall back to a search link</string>
-    <string name="search_fallback_note">If the player cannot open the item, search for it instead</string>
+    <string name="search_fallback">Open in another app if needed</string>
+    <string name="search_fallback_note">If the player isn\'t installed, open the link in any app that can. Off shows a message instead.</string>
     <string name="other_player_title">The other player stays one tap away</string>
     <string name="other_player_note">Every card has an arrow next to Open in with the other choice.</string>
 

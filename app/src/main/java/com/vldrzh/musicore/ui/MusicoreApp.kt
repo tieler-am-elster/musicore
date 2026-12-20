@@ -9,16 +9,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +33,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -78,6 +85,9 @@ fun MusicoreApp(
     val noPlayer = stringResource(R.string.no_player)
     val notBuilt = stringResource(R.string.not_built)
 
+    // The link waiting for the user to pick a player, when Settings say to ask every time.
+    var choosing by remember { mutableStateOf<Uri?>(null) }
+
     fun notify(message: String, undo: (() -> Unit)?) {
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
@@ -89,9 +99,14 @@ fun MusicoreApp(
             if (result == SnackbarResult.ActionPerformed) undo?.invoke()
         }
     }
+    fun openIn(link: Uri, player: Player) {
+        val fallback = settings.searchFallback.value
+        if (!player.open(context, link, fallback)) notify(if (fallback) noPlayer else context.getString(R.string.player_missing, player.label), null)
+    }
     val actions = AppActions(
         navigator = navigator,
-        play = { link, player -> if (!(player ?: library.player).open(context, link)) notify(noPlayer, null) },
+        // A player chosen on the spot, such as from a card's arrow menu, is never asked about again.
+        play = { link, player -> if (player == null && settings.askEveryTime.value) choosing = link else openIn(link, player ?: library.player) },
         notify = ::notify,
         notBuiltYet = { notify(notBuilt, null) },
     )
@@ -142,6 +157,22 @@ fun MusicoreApp(
                 }
             }
         }
+    }
+
+    choosing?.let { link ->
+        AlertDialog(
+            onDismissRequest = { choosing = null },
+            title = { Text(stringResource(R.string.open_with)) },
+            text = {
+                Column {
+                    for (player in listOf(library.player, library.player.other)) {
+                        TextButton({ choosing = null; openIn(link, player) }, Modifier.fillMaxWidth()) { Text(player.label) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ choosing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

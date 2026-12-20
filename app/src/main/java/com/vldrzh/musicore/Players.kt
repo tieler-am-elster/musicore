@@ -15,13 +15,17 @@ enum class Player(val label: String, private val packageName: String) {
 
     val other: Player get() = if (this == METROLIST) YT_MUSIC else METROLIST
 
-    /** Opens [link] in this player, or lets Android choose an app when the player can't take it. */
-    fun open(context: Context, link: Uri): Boolean {
+    /**
+     * Opens [link] in this player. When the player can't take it, such as when it isn't installed, Android
+     * chooses an app if [fallback] is on; if not, nothing opens and the result is false.
+     */
+    fun open(context: Context, link: Uri, fallback: Boolean = true): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(Intent(intent).setPackage(packageName))
             true
         } catch (e: ActivityNotFoundException) {
+            if (!fallback) return false
             try {
                 context.startActivity(intent)
                 true
