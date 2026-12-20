@@ -181,7 +181,7 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
                 .toggleable(selected, role = Role.Checkbox, onValueChange = { onSelect() })
                 .semantics { contentDescription = label },
         ) {
-            SmallCover(song.id.toInt(), song.artist)
+            SmallCover(song.id.toInt(), song.artist, song.videoId)
             if (selected) {
                 Box(Modifier.size(56.dp).background(scheme.primary), contentAlignment = Alignment.Center) {
                     Icon(Icons.Check, null, tint = scheme.onPrimary)

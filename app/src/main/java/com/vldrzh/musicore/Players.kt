@@ -40,6 +40,13 @@ object Links {
     fun artist(channelId: String): Uri = BASE.toUri().buildUpon().appendPath("channel").appendPath(channelId).build()
     fun search(query: String): Uri = link("search", "q", query)
 
+    /**
+     * A song's cover. The middle square of the image is the album cover, or the middle of the picture
+     * for a music video. Every song has the small size, 180 pixels high; some older videos lack the large one.
+     */
+    fun cover(videoId: String, large: Boolean): String =
+        "https://i.ytimg.com/vi/$videoId/${if (large) "maxresdefault" else "mqdefault"}.jpg"
+
     fun copy(context: Context, link: Uri) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", link.toString()))
     }

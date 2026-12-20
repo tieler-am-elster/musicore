@@ -57,6 +57,13 @@ class LibraryDaoTest {
     }
 
     @Test
+    fun groupsTakeTheirCoverFromASongWithAnAlbum() = runBlocking {
+        // Writing starts with v3, which has no album.
+        assertEquals(listOf("Empty" to null, "Writing" to "v1"), dao.playlists().first().map { it.name to it.coverId })
+        assertEquals(listOf("Mono" to "v1", "Brian Eno" to "v3"), dao.artists().first().map { it.name to it.coverId })
+    }
+
+    @Test
     fun playlistKeepsItsOrderAndRepeats() = runBlocking {
         val id = dao.playlists().first().single { it.name == "Writing" }.id
         assertEquals(listOf("1/1", "Pure as Snow", "1/1"), dao.playlistSongs(id).first().map { it.title })

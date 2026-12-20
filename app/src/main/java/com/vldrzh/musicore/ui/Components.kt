@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.R
@@ -204,13 +207,26 @@ fun Modifier.cornerBlob(seed: Int, color: Color, diameter: Dp, overhang: Dp): Mo
     onDrawBehind { drawPath(path, color) }
 }
 
-/** Two letters standing in for cover art. */
+/** Two letters standing in for a cover. */
 fun initials(name: String): String =
     name.filter { it.isLetterOrDigit() }.take(2).lowercase().replaceFirstChar { it.uppercase() }.ifEmpty { "♪" }
 
+/** The cover of a song, over whatever stands in for it until it has loaded or while there is no connection. */
+@Composable
+fun BoxScope.Cover(videoId: String, large: Boolean = false) {
+    var missing by remember(videoId) { mutableStateOf(false) }
+    AsyncImage(
+        Links.cover(videoId, large && !missing),
+        contentDescription = null,
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Crop,
+        onError = { if (large) missing = true },
+    )
+}
+
 /** The 56 dp cover in song rows. */
 @Composable
-fun SmallCover(seed: Int, name: String) {
+fun SmallCover(seed: Int, name: String, videoId: String) {
     val colors = coverColors(seed)
     Box(
         Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.background)
@@ -222,6 +238,7 @@ fun SmallCover(seed: Int, name: String) {
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 4.dp),
             color = colors.ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
         )
+        Cover(videoId)
     }
 }
 
@@ -360,7 +377,7 @@ fun SelectionBar(count: Int, onClear: () -> Unit, actions: @Composable RowScope.
 fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, actions: AppActions, modifier: Modifier = Modifier) {
     val message = stringResource(if (song.liked) R.string.removed else R.string.added_label, song.title)
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SmallCover(song.id.toInt(), song.artist)
+        SmallCover(song.id.toInt(), song.artist, song.videoId)
         RowText(song.title, song.detail(), Modifier.weight(1f).padding(horizontal = 12.dp))
         IconAction(
             if (song.liked) Icons.HeartFilled else Icons.Heart,

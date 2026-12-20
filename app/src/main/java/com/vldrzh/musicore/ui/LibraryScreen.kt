@@ -172,6 +172,7 @@ private fun GroupTile(index: Int, group: LibraryGroup, onClick: () -> Unit) {
                 Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 10.dp),
                 color = colors.ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp,
             )
+            group.coverId?.let { Cover(it, large = true) }
         }
         Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)) {
             Text(group.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

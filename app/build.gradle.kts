@@ -50,6 +50,8 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
     ksp(libs.androidx.room.compiler)
 
     androidTestImplementation(libs.androidx.test.runner)

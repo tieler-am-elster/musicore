@@ -103,7 +103,7 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActio
 @Composable
 private fun SortedRow(song: SortedSong) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        SmallCover(song.title.hashCode(), song.artist)
+        SmallCover(song.title.hashCode(), song.artist, song.videoId)
         Column {
             RowText(song.title, song.artist)
             Text(song.tags.orEmpty(), style = MaterialTheme.typography.bodySmall)

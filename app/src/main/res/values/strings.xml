@@ -157,7 +157,7 @@
     <string name="metrolist_source">A backup file exported from the app</string>
     <string name="youtube_music">YouTube Music</string>
     <string name="youtube_source">Google Takeout files. Not built yet.</string>
-    <string name="import_privacy">The import stays on this phone. Nothing is sent anywhere.</string>
+    <string name="import_privacy">The import stays on this phone. Only the covers are loaded from YouTube.</string>
     <string name="choose_backup">Choose backup file</string>
     <string name="importing">Reading your backup and adding what\'s new.</string>
     <string name="import_finished">Import finished.</string>

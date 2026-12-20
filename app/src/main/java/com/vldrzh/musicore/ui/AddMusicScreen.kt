@@ -122,7 +122,7 @@ private fun FoundRow(song: FoundSong, known: Boolean, onClick: () -> Unit) {
             .heightIn(min = 72.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SmallCover(song.videoId.hashCode(), song.artist)
+        SmallCover(song.videoId.hashCode(), song.artist, song.videoId)
         RowText(song.title, song.detail(), Modifier.weight(1f).padding(horizontal = 12.dp))
         if (known) {
             Badge(stringResource(R.string.in_library), icon = Icons.Check)

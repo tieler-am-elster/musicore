@@ -22,6 +22,7 @@ data class SongSort(
 )
 
 data class SortedSong(
+    val videoId: String,
     val title: String,
     val artist: String,
     val tags: String?,
@@ -53,7 +54,7 @@ interface SortDao {
     suspend fun commonGenres(limit: Int): List<String>
 
     @Query(
-        """SELECT t.title, ar.name AS artist,
+        """SELECT t.videoId, t.title, ar.name AS artist,
         (SELECT GROUP_CONCAT(g.name, ', ') FROM track_tags tt JOIN tags g ON g.id = tt.tagId WHERE tt.trackId = t.id) AS tags,
         p.energy, p.tempo, p.complexity, p.variation, p.density, p.certain
         FROM track_profiles p JOIN tracks t ON t.id = p.trackId JOIN artists ar ON ar.id = t.artistId
