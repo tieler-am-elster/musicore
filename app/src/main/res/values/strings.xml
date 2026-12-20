@@ -77,7 +77,11 @@
     <string name="example_change_3">Update the description</string>
     <string name="example_change_3_detail">The AI rewrites it after the move</string>
     <string name="album_of">%1$s · Album</string>
-    <string name="not_in_library">Not in your library</string>
+    <string name="kind_song">Song</string>
+    <string name="kind_album">Album</string>
+    <string name="kind_artist">Artist</string>
+    <string name="example_song_intro">If you only have time for one track, start with this one.</string>
+    <string name="example_artist_intro">A band that sits close to both:</string>
     <string name="add_to_library">Add to library</string>
     <string name="added">Added</string>
     <string name="ai_proposal">AI proposal</string>

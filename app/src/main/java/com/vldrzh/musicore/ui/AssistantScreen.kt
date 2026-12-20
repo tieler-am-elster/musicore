@@ -9,61 +9,58 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.Chat
 
 @Composable
-fun AssistantScreen(assistant: AssistantViewModel, player: Player, actions: AppActions) {
+fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, player: Player, actions: AppActions) {
     val chat = assistant.current
+    val inLibrary by add.videoIds.collectAsState(initial = emptyList())
+    val context = LocalContext.current
+    val cards = CardContext(player, remember(inLibrary) { inLibrary.toHashSet() }, actions) { song ->
+        add.addSuggested(song.toFound()) { undo ->
+            actions.notify(context.getString(if (undo == null) R.string.song_known else R.string.song_added, song.title), undo)
+        }
+    }
     var draft by rememberSaveable { mutableStateOf("") }
 
     Column(Modifier.imePadding()) {
@@ -77,7 +74,7 @@ fun AssistantScreen(assistant: AssistantViewModel, player: Player, actions: AppA
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
         Box(Modifier.weight(1f)) {
-            key(chat?.id) { if (chat == null) NewChat { draft = it } else Conversation(chat, player, actions) }
+            key(chat?.id) { if (chat == null) NewChat { draft = it } else Conversation(chat, cards, actions) }
         }
         val chips = rememberLazyListState()
         val position = assistant.chats.indexOfFirst { it.id == chat?.id }
@@ -121,8 +118,9 @@ private fun NewChat(onSuggestion: (String) -> Unit) {
 }
 
 @Composable
-private fun Conversation(chat: Chat, player: Player, actions: AppActions) {
+private fun Conversation(chat: Chat, cards: CardContext, actions: AppActions) {
     val sample = chat.sample
+    val blocks = sample?.reply().orEmpty()
     val list = rememberLazyListState()
     // Goes to the newest message when one is sent, but leaves a chat that was just opened where it is.
     var seen by rememberSaveable { mutableIntStateOf(chat.messages.size) }
@@ -143,26 +141,7 @@ private fun Conversation(chat: Chat, player: Player, actions: AppActions) {
             item { UserBubble(sample.request) }
         }
         when (sample) {
-            Example.PICKS -> {
-                item { Answer(stringResource(R.string.example_picks), stringResource(R.string.example_picks_source)) }
-                item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(EXAMPLE_PICKS) { index, pick -> PickCard(index, pick, player, actions) }
-                    }
-                }
-            }
-            Example.DISCOVER -> {
-                item { Answer(stringResource(R.string.example_discover)) }
-                item { DiscoveryCard(player, actions) }
-                item {
-                    Text(
-                        stringResource(R.string.example_discover_note),
-                        Modifier.padding(start = 60.dp, end = 16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Example.PICKS, Example.DISCOVER -> reply(blocks, cards)
             Example.CHANGES -> item { ChangePreview() }
             null -> Unit
         }
@@ -188,112 +167,12 @@ private fun UserBubble(text: String) {
 }
 
 @Composable
-private fun Answer(text: String, source: String? = null) {
+internal fun Answer(text: String, source: String? = null) {
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AssistantAvatar()
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text, style = MaterialTheme.typography.bodyLarge)
             if (source != null) Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun PickCard(index: Int, pick: Pick, player: Player, actions: AppActions) {
-    // Only for show: these albums are samples, so there is nothing in the library to save.
-    var liked by rememberSaveable { mutableStateOf(index == 0) }
-    val context = LocalContext.current
-    val colors = coverColors(index)
-    val link = Links.search("${pick.artist} ${pick.album}")
-    val copied = stringResource(R.string.link_copied)
-    Surface(Modifier.width(292.dp), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            Box(
-                Modifier.fillMaxWidth().height(124.dp).clipToBounds().background(colors.background)
-                    .cornerBlob(index, colors.blob, 168.dp, 26.dp),
-            ) {
-                Text(
-                    initials(pick.artist),
-                    Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 10.dp),
-                    color = colors.ink, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.5).sp,
-                )
-                IconToggleButton(
-                    liked,
-                    { liked = it },
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp),
-                    colors = IconButtonDefaults.iconToggleButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        checkedContainerColor = MaterialTheme.colorScheme.surface,
-                        checkedContentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                ) {
-                    Icon(if (liked) Icons.HeartFilled else Icons.Heart, stringResource(R.string.save), Modifier.size(22.dp))
-                }
-            }
-            Column(Modifier.padding(16.dp)) {
-                RowText(pick.artist, stringResource(R.string.album_of, pick.album))
-                Text(pick.reason, Modifier.padding(top = 8.dp).heightIn(min = 60.dp), style = MaterialTheme.typography.bodyMedium)
-                SplitAction(
-                    stringResource(R.string.open_in, player.label),
-                    Icons.Open,
-                    onClick = { actions.play(link, null) },
-                    choices = listOf(
-                        MenuChoice(stringResource(R.string.open_in, player.other.label)) { actions.play(link, player.other) },
-                        MenuChoice(stringResource(R.string.copy_link)) { Links.copy(context, link); actions.notify(copied, null) },
-                    ),
-                    modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscoveryCard(player: Player, actions: AppActions) {
-    var added by rememberSaveable { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
-    val link = Links.search("Year of No Light Ausserwelt")
-    ReplyCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(scheme.tertiaryContainer)
-                    .cornerBlob(2, scheme.tertiary.copy(alpha = .5f), 96.dp, 22.dp),
-            ) {
-                Text(
-                    "Yo",
-                    Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 6.dp),
-                    color = scheme.onTertiaryContainer, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold,
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Badge(stringResource(R.string.not_in_library), scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
-                RowText("Ausserwelt", stringResource(R.string.album_of, "Year of No Light"))
-            }
-        }
-        Text(stringResource(R.string.example_discover_reason), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                { added = !added },
-                Modifier.height(40.dp),
-                colors = if (added) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
-                contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-            ) {
-                Icon(if (added) Icons.Check else Icons.Plus, null, Modifier.size(18.dp))
-                Text(stringResource(if (added) R.string.added else R.string.add_to_library), Modifier.padding(start = 8.dp), maxLines = 1)
-            }
-            SplitAction(
-                stringResource(R.string.search),
-                Icons.Search,
-                onClick = { actions.play(link, null) },
-                choices = listOf(player, player.other).map { choice ->
-                    MenuChoice(stringResource(R.string.search_in, choice.label)) { actions.play(link, choice) }
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (added) {
-            Text(stringResource(R.string.example_added), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
     }
 }
@@ -359,7 +238,7 @@ private fun Change(icon: ImageVector, @StringRes title: Int, @StringRes detail: 
 
 /** A card lined up with the assistant's text. */
 @Composable
-private fun ReplyCard(content: @Composable () -> Unit) {
+internal fun ReplyCard(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(start = 60.dp, end = 16.dp), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }

@@ -124,7 +124,7 @@ fun MusicoreApp(
                 Box(Modifier.fillMaxSize()) {
                     when (shown.place) {
                         Place.HOME -> when (tab) {
-                            Tab.ASSISTANT -> AssistantScreen(assistant, library.player, actions)
+                            Tab.ASSISTANT -> AssistantScreen(assistant, add, library.player, actions)
                             Tab.LIBRARY -> LibraryScreen(library, assistant, add, actions)
                             Tab.SAVED -> SavedScreen(library, actions)
                         }

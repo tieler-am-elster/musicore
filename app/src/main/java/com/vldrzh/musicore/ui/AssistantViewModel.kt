@@ -1,9 +1,9 @@
 package com.vldrzh.musicore.ui
 
 import android.app.Application
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.AndroidViewModel
 import com.vldrzh.musicore.data.Chat
 import com.vldrzh.musicore.data.ChatStore
@@ -16,14 +16,6 @@ enum class Example(val title: String, val request: String) {
     DISCOVER("Similar to Russian Circles", "Anything similar to Russian Circles?"),
     CHANGES("Rename Writing", "Rename Writing to Deep writing and move the drone albums out of it"),
 }
-
-class Pick(val artist: String, val album: String, val reason: String)
-
-val EXAMPLE_PICKS = listOf(
-    Pick("Mono", "Hymn to the Immortal Wind", "Orchestral swells that build slowly and never demand attention."),
-    Pick("Explosions in the Sky", "The Earth Is Not a Cold Dead Place", "Guitar-led and wordless, with long, patient crescendos."),
-    Pick("Stars of the Lid", "And Their Refinement of the Decline", "Drone and ambient washes. Almost no change from bar to bar."),
-)
 
 /** The sample this chat starts with. Its first message is the sample's request. */
 val Chat.sample: Example? get() = Example.entries.find { it.name == example }

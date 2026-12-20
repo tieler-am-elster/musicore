@@ -108,6 +108,14 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
         draft = SongDraft(link = query.trim().takeIf { YouTubeMusic.videoId(it) != null }.orEmpty())
     }
 
+    /** Adds a song the assistant suggested, with no tags yet. Like [add], it tells [done] how to undo it. */
+    fun addSuggested(song: FoundSong, done: (undo: (() -> Unit)?) -> Unit) {
+        viewModelScope.launch {
+            val id = dao.add(song, emptyList(), emptyList(), liked = false)
+            done(if (id == null) null else ({ viewModelScope.launch { dao.remove(id) } }))
+        }
+    }
+
     /** Calls [done] with a function that takes the song out again, or with null if the library already had it. */
     fun add(done: (undo: (() -> Unit)?) -> Unit) {
         val ready = draft
