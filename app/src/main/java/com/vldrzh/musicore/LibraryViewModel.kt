@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.vldrzh.musicore.data.ImportResult
 import com.vldrzh.musicore.data.LibraryGroup
 import com.vldrzh.musicore.data.LibrarySong
+import com.vldrzh.musicore.data.SongTag
 import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.metrolist.InvalidBackupException
 import com.vldrzh.musicore.metrolist.MetrolistBackupReader
@@ -57,6 +58,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun setSaved(songs: List<LibrarySong>, saved: Boolean) {
         // SQLite limits how many values one statement takes.
         viewModelScope.launch { songs.map { it.id }.chunked(500).forEach { dao.setLiked(it, saved) } }
+    }
+
+    suspend fun songTags(id: Long): List<SongTag> = dao.songTags(id)
+
+    fun setTags(id: Long, tags: List<SongTag>) {
+        viewModelScope.launch { dao.setTags(id, tags) }
     }
 
     var player: Player by mutableStateOf(Player.entries.find { it.name == prefs.getString("player", null) } ?: Player.METROLIST)

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,14 +39,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.R
-import com.vldrzh.musicore.sorting.SortPrompt
 import com.vldrzh.musicore.youtube.FoundSong
 
 /** Finds a song on YouTube Music, by name or by link. */
@@ -169,16 +164,7 @@ fun AddDetailsScreen(add: AddMusicViewModel, actions: AppActions) {
             DraftField(R.string.song_artist, draft.artist, { add.draft = draft.copy(artist = it) }, names)
             DraftField(R.string.song_album, draft.album, { add.draft = draft.copy(album = it) }, names)
 
-            Heading(R.string.genres)
-            GenrePicker(draft, libraryGenres) { add.draft = it }
-
-            Heading(R.string.moods)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (mood in SortPrompt.MOODS) {
-                    val selected = mood in draft.moods
-                    SelectChip(mood, selected, { add.draft = draft.copy(moods = if (selected) draft.moods - mood else draft.moods + mood) })
-                }
-            }
+            TagPicker(draft.tags, libraryGenres) { add.draft = draft.copy(tags = it) }
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -199,47 +185,6 @@ fun AddDetailsScreen(add: AddMusicViewModel, actions: AppActions) {
             }
         }
     }
-}
-
-/** Picked genres first, then ones from the library that fit what is being typed. */
-@Composable
-private fun GenrePicker(draft: SongDraft, libraryGenres: List<String>, onChange: (SongDraft) -> Unit) {
-    OutlinedTextField(
-        draft.genreInput,
-        { text ->
-            val changed = draft.copy(genreInput = text)
-            // A comma finishes a genre, as Enter does.
-            onChange(if (text.endsWith(',')) changed.withTypedGenres() else changed)
-        },
-        Modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        label = { Text(stringResource(R.string.add_genre)) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions {
-            if (draft.genreInput.isBlank()) defaultKeyboardAction(ImeAction.Done) else onChange(draft.withTypedGenres())
-        },
-        trailingIcon = if (draft.genreInput.isBlank()) null else ({
-            IconAction(Icons.Plus, stringResource(R.string.add_genre), { onChange(draft.withTypedGenres()) })
-        }),
-    )
-    val typed = draft.genreInput.trim().lowercase()
-    val suggested = libraryGenres.filter { it !in draft.genres && typed in it }.take(8)
-    if (draft.genres.isEmpty() && suggested.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (genre in draft.genres) SelectChip(genre, true, { onChange(draft.copy(genres = draft.genres - genre)) })
-        for (genre in suggested) SelectChip(genre, false, { onChange(draft.copy(genres = draft.genres + genre, genreInput = "")) })
-    }
-}
-
-@Composable
-private fun Heading(@StringRes text: Int) {
-    Text(
-        stringResource(text),
-        Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
 }
 
 @Composable

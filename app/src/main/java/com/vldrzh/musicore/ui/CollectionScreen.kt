@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,9 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
 
     val songs = loaded ?: return
     val group = groups?.find { it.id == route.id }
+    // A mood or genre is gone once its last song has lost the tag.
+    val gone = groups != null && group == null
+    LaunchedEffect(gone) { if (gone && actions.navigator.route == route) actions.navigator.back() }
     fun category(song: LibrarySong) = if (isArtist) song.album else song.artist
     val categories = remember(songs) { topGroups(songs, ::category) }
     val shown = remember(songs, picked) { songs.filter { picked == null || category(it) == picked } }
@@ -115,11 +119,14 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, r
                 item { ChipRow(categories, picked, { picked = it; selected = emptyList() }, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 // The same song can be in a playlist twice, so its ID alone can't be the key.
                 itemsIndexed(shown, key = { index, song -> "$index/${song.id}" }) { _, song ->
+                    val select = { selected = if (song.id in selected) selected - song.id else selected + song.id }
                     SongRow(
                         song,
                         detail = if (isArtist) song.album ?: stringResource(R.string.no_album) else song.detail(),
                         selected = song.id in selected,
-                        onSelect = { selected = if (song.id in selected) selected - song.id else selected + song.id },
+                        onSelect = select,
+                        // While songs are being selected, the whole row does that.
+                        onText = { if (selected.isEmpty()) actions.navigator.open(Route(Place.TAGS, song.id)) else select() },
                         onOpen = { actions.play(Links.song(song.videoId), null) },
                     )
                 }
@@ -167,7 +174,7 @@ private fun DescriptionCard(onEdit: () -> Unit) {
 }
 
 @Composable
-private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onOpen: () -> Unit) {
+private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onText: () -> Unit, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
@@ -188,7 +195,7 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
                 }
             }
         }
-        RowText(song.title, detail, Modifier.weight(1f).padding(horizontal = 12.dp))
+        SongText(song, detail, onText, Modifier.weight(1f))
         IconAction(Icons.Open, stringResource(R.string.open_label, song.title), onOpen)
     }
 }

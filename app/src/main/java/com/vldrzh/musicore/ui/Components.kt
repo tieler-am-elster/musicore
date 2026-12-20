@@ -4,6 +4,7 @@ package com.vldrzh.musicore.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -336,6 +337,17 @@ fun RowText(title: String, detail: String, modifier: Modifier = Modifier, maxLin
     }
 }
 
+/** The text of a song row, which opens the song's tags. */
+@Composable
+fun SongText(song: LibrarySong, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+            .clickable(onClickLabel = stringResource(R.string.edit_tags), onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { RowText(song.title, detail) }
+}
+
 fun LibrarySong.detail(): String = if (album == null) artist else "$artist · $album"
 
 fun number(value: Int): String = "%,d".format(value)
@@ -382,7 +394,7 @@ fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, actions: AppActio
     val message = stringResource(if (song.liked) R.string.removed else R.string.added_label, song.title)
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SmallCover(song.id.toInt(), song.artist, song.videoId)
-        RowText(song.title, song.detail(), Modifier.weight(1f).padding(horizontal = 12.dp))
+        SongText(song, song.detail(), { actions.navigator.open(Route(Place.TAGS, song.id)) }, Modifier.weight(1f))
         IconAction(
             if (song.liked) Icons.HeartFilled else Icons.Heart,
             stringResource(if (song.liked) R.string.remove_label else R.string.add_label, song.title),

@@ -29,19 +29,11 @@ data class SongDraft(
     val title: String = found?.title.orEmpty(),
     val artist: String = found?.artist.orEmpty(),
     val album: String = found?.album.orEmpty(),
-    val genres: List<String> = emptyList(),
-    val genreInput: String = "",
-    val moods: List<String> = emptyList(),
+    val tags: TagDraft = TagDraft(),
     val liked: Boolean = false,
 ) {
     val videoId: String? get() = found?.videoId ?: YouTubeMusic.videoId(link)
     val complete: Boolean get() = videoId != null && title.isNotBlank() && artist.isNotBlank()
-
-    /** Adds what is typed in the genre field. Genres are lowercase, as the AI writes them. */
-    fun withTypedGenres(): SongDraft {
-        val typed = genreInput.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        return copy(genres = (genres + typed).distinct(), genreInput = "")
-    }
 
     fun toSong(videoId: String): FoundSong {
         val name = album.trim()
@@ -118,13 +110,14 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
 
     /** Calls [done] with a function that takes the song out again, or with null if the library already had it. */
     fun add(done: (undo: (() -> Unit)?) -> Unit) {
-        val ready = draft.withTypedGenres()
+        val ready = draft
+        val tags = ready.tags.withTypedGenres()
         val videoId = ready.videoId ?: return
         if (adding) return
         adding = true
         viewModelScope.launch {
             try {
-                val id = dao.add(ready.toSong(videoId), ready.genres, ready.moods, ready.liked)
+                val id = dao.add(ready.toSong(videoId), tags.genres, tags.moods, ready.liked)
                 done(if (id == null) null else ({ viewModelScope.launch { dao.remove(id) } }))
             } finally {
                 adding = false

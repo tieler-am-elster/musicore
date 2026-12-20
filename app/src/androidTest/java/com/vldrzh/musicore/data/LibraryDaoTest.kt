@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vldrzh.musicore.metrolist.MetrolistLibrary
+import com.vldrzh.musicore.ui.TagDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -73,6 +74,22 @@ class LibraryDaoTest {
     fun artistSongsFollowTheAlbum() = runBlocking {
         val id = dao.artists().first().first().id
         assertEquals(listOf("Ashes in the Snow", "Pure as Snow"), dao.artistSongs(id).first().map { it.title })
+    }
+
+    @Test
+    fun editingTagsKeepsTheOriginOfTheOthers() = runBlocking {
+        val id = dao.songs().first().first().id
+        val before = listOf(SongTag("genre", "ambient", Origin.AI), SongTag("mood", "calm", Origin.AI))
+        dao.setTags(id, before)
+
+        dao.setTags(id, TagDraft(before).copy(genreInput = "Drone", moods = emptyList()).toTags(before))
+        assertEquals(listOf(SongTag("genre", "ambient", Origin.AI), SongTag("genre", "drone", Origin.USER)), dao.songTags(id))
+        assertEquals(emptyList<LibraryGroup>(), dao.tags(TagKind.MOOD).first())
+
+        dao.setTags(id, before)
+        assertEquals(before, dao.songTags(id))
+        dao.setTags(999, before) // No such song.
+        assertEquals(1, dao.tags(TagKind.MOOD).first().single().songs)
     }
 
     @Test

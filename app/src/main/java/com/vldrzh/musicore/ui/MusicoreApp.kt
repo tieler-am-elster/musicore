@@ -97,7 +97,7 @@ fun MusicoreApp(
     BackHandler(navigator.canGoBack) { navigator.back() }
 
     val route = navigator.route
-    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS, Place.ADD, Place.ADD_DETAILS)
+    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS, Place.ADD, Place.ADD_DETAILS, Place.TAGS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
         snackbarHost = {
@@ -134,6 +134,7 @@ fun MusicoreApp(
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)
+                        Place.TAGS -> EditTagsScreen(library, add, shown.id, actions)
                         Place.SETTINGS -> SettingsScreen(library, sort, storage, actions)
                     }
                 }

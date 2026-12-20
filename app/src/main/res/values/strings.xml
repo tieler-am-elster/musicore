@@ -141,6 +141,11 @@
         <item quantity="other">%1$d songs are in Saved</item>
     </plurals>
 
+    <!-- Tags -->
+    <string name="edit_tags">Edit tags</string>
+    <string name="save_tags">Save tags</string>
+    <string name="tags_saved">Saved the tags of %1$s</string>
+
     <!-- Saved -->
     <string name="saved_intro">Songs you marked as favourites. %1$d saved.</string>
     <string name="saved_empty">Nothing saved here. Songs you liked in Metrolist come in with an import.</string>

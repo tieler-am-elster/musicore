@@ -2,6 +2,7 @@ package com.vldrzh.musicore.data
 
 import androidx.room3.Dao
 import androidx.room3.Query
+import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** A playlist, artist, mood or genre, as the library shows it. */
@@ -28,6 +29,9 @@ data class LibrarySong(
         title.contains(word, ignoreCase = true) || artist.contains(word, ignoreCase = true) || album?.contains(word, ignoreCase = true) == true
     }
 }
+
+/** A genre or mood of one song. */
+data class SongTag(val kind: String, val name: String, val origin: String)
 
 @Dao
 interface LibraryDao {
@@ -91,6 +95,35 @@ interface LibraryDao {
         WHERE tt.tagId = :id ORDER BY ar.name COLLATE NOCASE, al.title COLLATE NOCASE, t.trackNumber, t.title COLLATE NOCASE""",
     )
     fun tagSongs(id: Long): Flow<List<LibrarySong>>
+
+    @Query(
+        """SELECT g.kind, g.name, tt.origin FROM track_tags tt JOIN tags g ON g.id = tt.tagId
+        WHERE tt.trackId = :trackId ORDER BY tt.rowid""",
+    )
+    suspend fun songTags(trackId: Long): List<SongTag>
+
+    /** Replaces the song's tags. */
+    @Transaction
+    suspend fun setTags(trackId: Long, tags: List<SongTag>) {
+        clearTags(trackId)
+        for (tag in tags) {
+            insertTag(tag.kind, tag.name)
+            insertSongTag(trackId, tag.kind, tag.name, tag.origin)
+        }
+    }
+
+    @Query("DELETE FROM track_tags WHERE trackId = :trackId")
+    suspend fun clearTags(trackId: Long)
+
+    @Query("INSERT OR IGNORE INTO tags(kind, name) VALUES(:kind, :name)")
+    suspend fun insertTag(kind: String, name: String)
+
+    /** Does nothing if the song is gone by now, such as after undoing that it was added. */
+    @Query(
+        """INSERT INTO track_tags(trackId, tagId, origin)
+        SELECT t.id, g.id, :origin FROM tracks t, tags g WHERE t.id = :trackId AND g.kind = :kind AND g.name = :name""",
+    )
+    suspend fun insertSongTag(trackId: Long, kind: String, name: String, origin: String)
 
     @Query("UPDATE tracks SET liked = :liked WHERE id IN (:ids)")
     suspend fun setLiked(ids: List<Long>, liked: Boolean)

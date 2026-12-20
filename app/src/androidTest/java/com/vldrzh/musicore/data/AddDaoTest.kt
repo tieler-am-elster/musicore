@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vldrzh.musicore.ui.SongDraft
+import com.vldrzh.musicore.ui.TagDraft
 import com.vldrzh.musicore.youtube.FoundSong
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -88,7 +89,7 @@ class AddDaoTest {
         val artist = SongDraft(song).copy(artist = "Other").toSong("v1")
         assertEquals(listOf(null, null), listOf(artist.channelId, artist.albumId))
         assertNull(SongDraft(song).copy(album = " ").toSong("v1").album)
-        val typed = SongDraft(genres = listOf("jazz"), genreInput = " Post-Rock, jazz,").withTypedGenres()
+        val typed = TagDraft(genres = listOf("jazz"), genreInput = " Post-Rock, jazz,").withTypedGenres()
         assertEquals(listOf("jazz", "post-rock") to "", typed.genres to typed.genreInput)
     }
 }
