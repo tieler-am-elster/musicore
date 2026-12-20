@@ -32,20 +32,21 @@ import com.vldrzh.musicore.ui.MusicoreTheme
 class MainActivity : ComponentActivity() {
     private val library: LibraryViewModel by viewModels()
     private val sort: SortViewModel by viewModels()
+    private val structure: StructureViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             MusicoreTheme {
-                Surface(Modifier.fillMaxSize()) { HomeScreen(library, sort) }
+                Surface(Modifier.fillMaxSize()) { HomeScreen(library, sort, structure) }
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen(library: LibraryViewModel, sort: SortViewModel) {
+private fun HomeScreen(library: LibraryViewModel, sort: SortViewModel, structure: StructureViewModel) {
     val tracks by library.trackCount.collectAsState(initial = null)
     val playlists by library.playlistCount.collectAsState(initial = null)
     val state = library.importState
@@ -79,6 +80,7 @@ private fun HomeScreen(library: LibraryViewModel, sort: SortViewModel) {
             )
         }
         tracks?.takeIf { it > 0 }?.let { SortSection(sort, it) }
+        tracks?.takeIf { it > 0 }?.let { StructureSection(structure) }
     }
 }
 
