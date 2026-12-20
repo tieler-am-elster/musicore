@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -78,7 +79,7 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
     val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, if (fullScreen) Modifier.navigationBarsPadding() else Modifier) },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         // Keeps each screen's scroll position and filters while another one is in front.

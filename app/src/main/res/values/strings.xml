@@ -78,11 +78,11 @@
     <!-- Collection -->
     <string name="more_options">More options</string>
     <string name="ai">AI</string>
-    <string name="no_description">No description yet. The AI can\'t write these yet.</string>
+    <string name="no_description">The AI can\'t write descriptions yet.</string>
     <string name="edit_with_ai">Edit with AI</string>
     <string name="no_album">No album</string>
     <string name="select_label">Select %1$s</string>
-    <string name="selected">%1$d selected</string>
+    <string name="songs_selected">%1$d selected</string>
     <string name="move_with_ai">Move with AI</string>
     <string name="add_to_saved">Add to Saved</string>
     <string name="clear_selection">Clear selection</string>
@@ -139,7 +139,7 @@
     <string name="spent_last">Last run</string>
     <string name="sorted_latest">Latest results</string>
     <string name="scales">energy %1$d, tempo %2$d, complexity %3$d, variation %4$d, density %5$d</string>
-    <string name="guess"> (a guess)</string>
+    <string name="guess">\u0020(a guess)</string>
 
     <!-- Settings -->
     <string name="ai_provider">AI provider</string>

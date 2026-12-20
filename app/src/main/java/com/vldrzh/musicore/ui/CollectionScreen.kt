@@ -202,7 +202,7 @@ private fun SelectionBar(count: Int, onMove: () -> Unit, onSave: () -> Unit, onC
         shadowElevation = 4.dp,
     ) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.selected, count), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.songs_selected, count), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             IconAction(Icons.Move, stringResource(R.string.move_with_ai), onMove, scheme.onTertiaryContainer)
             IconAction(Icons.Heart, stringResource(R.string.add_to_saved), onSave, scheme.onTertiaryContainer)
             IconAction(Icons.Close, stringResource(R.string.clear_selection), onClear, scheme.onTertiaryContainer)
