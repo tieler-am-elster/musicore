@@ -104,7 +104,7 @@ fun ChatMenu(chat: Chat, open: Boolean, onClose: () -> Unit, onSelect: () -> Uni
         leadingIcon = { Icon(icon, null, Modifier.size(20.dp)) },
     )
 
-    DropdownMenu(open, onClose, shape = RoundedCornerShape(16.dp)) {
+    DropdownMenu(open, onClose, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Choice(Icons.Edit, stringResource(R.string.rename)) { renaming = true }
         Choice(Icons.Pin, stringResource(if (chat.pinned) R.string.unpin else R.string.pin)) {
             assistant.setPinned(listOf(chat.id), !chat.pinned)

@@ -10,10 +10,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +39,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
 import kotlinx.coroutines.launch
+
+/** The height of [ShortNavigationBar] without the system's own bar. */
+private val TAB_BAR_HEIGHT = 64.dp
 
 /** What every screen can ask of the app around it. */
 class AppActions(
@@ -63,7 +72,11 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
     fun notify(message: String, undo: (() -> Unit)?) {
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
-            val result = snackbar.showSnackbar(message, undoLabel.takeIf { undo != null }, duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(
+                message,
+                undoLabel.takeIf { undo != null },
+                duration = if (undo == null) SnackbarDuration.Short else SnackbarDuration.Long,
+            )
             if (result == SnackbarResult.ActionPerformed) undo?.invoke()
         }
     }
@@ -80,7 +93,11 @@ fun MusicoreApp(library: LibraryViewModel, sort: SortViewModel, assistant: Assis
     val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
-        snackbarHost = { SnackbarHost(snackbar, if (fullScreen) Modifier.navigationBarsPadding() else Modifier) },
+        snackbarHost = {
+            // The scaffold already keeps messages above the tabs; the keyboard may reach higher.
+            val covered = if (fullScreen) WindowInsets(0) else WindowInsets.navigationBars.add(WindowInsets(bottom = TAB_BAR_HEIGHT))
+            SnackbarHost(snackbar, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).exclude(covered)))
+        },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         // Keeps each screen's scroll position and filters while another one is in front, until the user goes back from it.
