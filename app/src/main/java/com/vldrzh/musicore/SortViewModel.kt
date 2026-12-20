@@ -8,7 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.vldrzh.musicore.sorting.ArtistResearcher
+import com.vldrzh.musicore.sorting.LibraryResearcher
 import com.vldrzh.musicore.sorting.ModelException
 import com.vldrzh.musicore.sorting.OpenRouter
 import com.vldrzh.musicore.sorting.ResearchWorker
@@ -36,6 +36,8 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     val examples = dao.examples(limit = 5)
     val researchedCount = researchDao.profileCount()
     val researched = researchDao.researched()
+    val researchedAlbums = researchDao.researchedAlbums()
+    val researchedAlbumCount = researchDao.albumProfileCount()
 
     var hasKey by mutableStateOf(settings.apiKey != null)
         private set
@@ -95,12 +97,13 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
                 val client = OpenRouter(key, settings.model)
                 client.checkKey()
                 offer = if (research) {
-                    val artists = researchDao.toResearch(ResearchWorker.TRIAL_ARTISTS).size
-                    if (artists == 0) {
+                    val items = researchDao.toResearch(ResearchWorker.TRIAL_ARTISTS, LibraryResearcher.METHOD).size +
+                        researchDao.albumsToResearch(ResearchWorker.TRIAL_ALBUMS, LibraryResearcher.METHOD).size
+                    if (items == 0) {
                         problem = app.getString(R.string.nothing_to_research)
                         null
                     } else {
-                        SortOffer(artists, artists * ArtistResearcher.ESTIMATE_PER_ARTIST, cap, settings.model, research = true)
+                        SortOffer(items, items * LibraryResearcher.ESTIMATE_PER_ITEM, cap, settings.model, research = true)
                     }
                 } else {
                     val songs = dao.unsorted().size

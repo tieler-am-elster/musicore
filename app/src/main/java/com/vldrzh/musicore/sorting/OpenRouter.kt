@@ -25,20 +25,21 @@ fun interface ChatModel {
     suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion
 }
 
-/** Like [ChatModel], but the model may search the web first. */
+/** Like [ChatModel], but the model may search the web first, on review sites only when [reviewSitesOnly]. */
 fun interface ResearchModel {
-    suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion
+    suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int, reviewSitesOnly: Boolean): Completion
 }
 
 class OpenRouter(private val apiKey: String, private val model: String) : ChatModel, ResearchModel {
 
     override suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion =
-        chat(system, user, schema, maxTokens, web = false)
+        chat(system, user, schema, maxTokens, web = null)
 
-    override suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion =
-        chat(system, user, schema, maxTokens, web = true)
+    override suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int, reviewSitesOnly: Boolean): Completion =
+        chat(system, user, schema, maxTokens, web = reviewSitesOnly)
 
-    private suspend fun chat(system: String, user: String, schema: JSONObject, maxTokens: Int, web: Boolean): Completion {
+    /** [web] is null for no search, else whether the search is limited to review sites. */
+    private suspend fun chat(system: String, user: String, schema: JSONObject, maxTokens: Int, web: Boolean?): Completion {
         val body = JSONObject()
             .put("model", model)
             .put(
@@ -55,8 +56,11 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
                 JSONObject().put("type", "json_schema")
                     .put("json_schema", JSONObject().put("name", "answer").put("strict", true).put("schema", schema)),
             )
-        if (web) {
-            body.put("plugins", JSONArray().put(JSONObject().put("id", "web").put("engine", "exa").put("max_results", 5)))
+        if (web != null) {
+            // Up to 10 results cost the same fee as 5.
+            val search = JSONObject().put("id", "web").put("engine", "exa").put("max_results", 10)
+            if (web) search.put("include_domains", JSONArray(REVIEW_SITES))
+            body.put("plugins", JSONArray().put(search))
         }
         val (status, text) = request("chat/completions", body)
         return parseCompletion(status, text)
@@ -94,6 +98,13 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
     }
 
     companion object {
+        /** Where reviews and descriptions of the sound are found, rather than track lists and store pages. */
+        val REVIEW_SITES = listOf(
+            "metal-archives.com", "metalstorm.net", "rateyourmusic.com", "allmusic.com", "wikipedia.org",
+            "bandcamp.com", "discogs.com", "pitchfork.com", "angrymetalguy.com", "sputnikmusic.com",
+            "vgmdb.net", "invisibleoranges.com",
+        )
+
         fun parseCompletion(status: Int, text: String): Completion {
             if (status != 200) throw error(status, text)
             val json = try {

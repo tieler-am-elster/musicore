@@ -25,14 +25,14 @@
     <string name="offer_text">%1$s will get their titles, artists, albums and years. Estimated cost: %2$s. The run stops at %3$s.</string>
     <string name="scales">energy %1$d, tempo %2$d, complexity %3$d, variation %4$d, density %5$d</string>
     <string name="guess"> (a guess)</string>
-    <string name="research_trial">Research top 20 artists (trial)</string>
-    <string name="researched_size">Researched artists: %1$d</string>
-    <string name="research_progress">%1$d of %2$d artists, spent %3$s</string>
-    <string name="research_ended">Last research run: %1$d artists for %2$s</string>
-    <string name="research_capped">Stopped at your spending cap: %1$d artists for %2$s</string>
-    <string name="research_offer_title">Research %1$d artists?</string>
-    <string name="research_offer_text">%1$s will search the web for each artist, using the artist\'s name and up to three of their song titles. Estimated cost: %2$s. The run stops at %3$s.</string>
-    <string name="nothing_to_research">Nothing to research: no artist has songs the model was unsure about.</string>
-    <string name="confidence">Confidence: %1$s</string>
+    <string name="research_trial">Research top 20 artists and albums (trial)</string>
+    <string name="researched_size">Researched: %1$d artists, %2$d albums</string>
+    <string name="research_progress">%1$d of %2$d researched, spent %3$s</string>
+    <string name="research_ended">Last research run: %1$d researched for %2$s</string>
+    <string name="research_capped">Stopped at your spending cap: %1$d researched for %2$s</string>
+    <string name="research_offer_title">Research %1$d artists and albums?</string>
+    <string name="research_offer_text">%1$s will search the web, review sites first, for each artist and album, using its name and up to three of its song titles. Estimated cost: %2$s. The run stops at %3$s.</string>
+    <string name="nothing_to_research">Nothing to research: no artist or album has songs the model was unsure about.</string>
+    <string name="confidence">Style: %1$s, dynamics: %2$s</string>
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

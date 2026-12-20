@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.vldrzh.musicore.data.ResearchedArtist
+import com.vldrzh.musicore.data.ResearchedItem
 import com.vldrzh.musicore.data.SortedSong
 import java.util.Locale
 
@@ -31,7 +31,9 @@ fun SortSection(model: SortViewModel, tracks: Int) {
     val sorted by model.sortedCount.collectAsState(initial = 0)
     val examples by model.examples.collectAsState(initial = emptyList())
     val researchedCount by model.researchedCount.collectAsState(initial = 0)
+    val researchedAlbumCount by model.researchedAlbumCount.collectAsState(initial = 0)
     val researched by model.researched.collectAsState(initial = emptyList())
+    val researchedAlbums by model.researchedAlbums.collectAsState(initial = emptyList())
     val sort by remember(model) { model.run }.collectAsState(initial = null)
     val research by remember(model) { model.researchRun }.collectAsState(initial = null)
     val sortRun = sort
@@ -55,11 +57,12 @@ fun SortSection(model: SortViewModel, tracks: Int) {
         }
         examples.forEach { Example(it) }
 
-        Text(stringResource(R.string.researched_size, researchedCount))
+        Text(stringResource(R.string.researched_size, researchedCount, researchedAlbumCount))
         if (researchRun != null && !researchRun.active) {
             Outcome(researchRun, R.string.research_capped, R.string.research_ended)
         }
         researched.forEach { Profile(it) }
+        researchedAlbums.forEach { Profile(it) }
     }
 
     model.offer?.let { offer ->
@@ -141,10 +144,13 @@ private fun Example(song: SortedSong) {
 }
 
 @Composable
-private fun Profile(artist: ResearchedArtist) {
+private fun Profile(artist: ResearchedItem) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(artist.name, style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(R.string.confidence, artist.confidence), style = MaterialTheme.typography.labelSmall)
+        Text(
+            stringResource(R.string.confidence, artist.confidence, artist.dynamicsConfidence),
+            style = MaterialTheme.typography.labelSmall,
+        )
         Text(artist.summary, style = MaterialTheme.typography.bodySmall)
         Text(artist.dynamics, style = MaterialTheme.typography.bodySmall)
     }
