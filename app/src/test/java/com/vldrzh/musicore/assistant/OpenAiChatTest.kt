@@ -73,6 +73,9 @@ class OpenAiChatTest {
             assertEquals("auto", sent["tool_choice"]!!.jsonPrimitive.content)
             assertEquals(6, sent.objects("tools").size)
 
+            chat.next(emptyList(), tools, ChatService.ANY_TOOL)
+            assertEquals("required", json(body).text("tool_choice"))
+
             chat.next(emptyList(), tools, mustCall = "reply")
             assertEquals("reply", json(body).child("tool_choice")!!.child("function")!!.text("name"))
         } finally {

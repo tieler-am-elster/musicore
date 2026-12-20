@@ -29,19 +29,24 @@ data class ModelTurn(val message: JsonObject, val cost: Double = 0.0) {
         }
 }
 
-/** A model that can call tools. [mustCall] names a tool it has to call now, if any. */
+/** A model that can call tools. [mustCall] names a tool it has to call now, if any, or is [ANY_TOOL]. */
 fun interface ChatService {
     suspend fun next(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn
+
+    companion object {
+        /** Leaves the choice to the model, as long as it calls a tool. */
+        const val ANY_TOOL = "*"
+    }
 }
 
 /** Talks to any endpoint that follows OpenAI's chat completions; OpenRouter unless [base] says otherwise. */
 class OpenAiChat(private val apiKey: String, private val model: String, private val base: String = OPENROUTER) : ChatService {
 
     override suspend fun next(messages: List<JsonObject>, tools: JsonArray, mustCall: String?): ModelTurn {
-        val choice = if (mustCall == null) {
-            JsonPrimitive("auto")
-        } else {
-            buildJsonObject {
+        val choice = when (mustCall) {
+            null -> JsonPrimitive("auto")
+            ChatService.ANY_TOOL -> JsonPrimitive("required")
+            else -> buildJsonObject {
                 put("type", "function")
                 put("function", buildJsonObject { put("name", mustCall) })
             }
@@ -110,7 +115,7 @@ class OpenAiChat(private val apiKey: String, private val model: String, private 
     }
 }
 
-private fun parseObject(text: String): JsonObject? = try {
+internal fun parseObject(text: String): JsonObject? = try {
     Json.parseToJsonElement(text) as? JsonObject
 } catch (_: IllegalArgumentException) { // Kotlin's JSON errors are of this kind.
     null

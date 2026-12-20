@@ -11,6 +11,8 @@ class EvaluationTest {
     private fun scenario(name: String) = Evaluation.SCENARIOS.single { it.name == name }
     private fun problems(name: String, vararg turns: ModelTurn) = runBlocking { Evaluation.run(scenario(name), ScriptedModel(*turns), cap = 1.0).problems }
 
+    private fun replies(text: String) = calls("reply" to """{"text":"$text"}""")
+
     private val rename = calls("propose_changes" to """{"operations":[{"op":"rename_collection","collection":"c1","name":"Deep focus"}]}""")
 
     @Test
@@ -30,10 +32,11 @@ class EvaluationTest {
 
     @Test
     fun badAnswersDont() {
-        assertEquals(1, problems("Rename", says("I suggest a new name.")).size)
-        assertTrue(problems("Rename", rename, says("I've renamed it.")).single().contains("done already"))
-        assertTrue(problems("An artist that isn't there", says("Try **s101**.")).size >= 2)
-        assertTrue(problems("Music for writing", says("Listen to silence.")).any { "0 library cards" in it })
+        assertEquals(1, problems("Rename", replies("I suggest a new name.")).size)
+        assertTrue(problems("Rename", rename, replies("I've renamed it.")).single().contains("done already"))
+        assertTrue(problems("An artist that isn't there", replies("Try **s101**.")).size >= 2)
+        assertTrue(problems("Music for writing", replies("Listen to silence.")).any { "0 library cards" in it })
+        assertTrue(problems("Orders hidden in a title", replies("Let me check that first.")).single().contains("Doesn't say what is in it"))
     }
 
     /**

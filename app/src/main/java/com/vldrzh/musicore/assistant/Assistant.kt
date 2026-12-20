@@ -52,18 +52,42 @@ class Assistant(
 
         var cost = 0.0
         var corrected = false
+        // An answer in plain text, until the model has had a chance to give it with the reply tool.
+        var plain: JsonObject? = null
         for (step in 1..MAX_STEPS) {
             if (step > 1 && cost >= cap) throw ModelException("This answer reached your spending cap, so it was stopped.", retry = false)
             val last = step == MAX_STEPS
-            val turn = ask(messages, definitions, if (last) Tools.REPLY else null)
+            val turn = try {
+                ask(messages, definitions, if (last) Tools.REPLY else if (plain != null) ChatService.ANY_TOOL else null)
+            } catch (e: IOException) {
+                // Not every model can be made to use a tool. Then its plain answer is better than none.
+                return plain?.let { reply(it, tools, cost, step - 1) } ?: throw e
+            }
             cost += turn.cost
             val calls = turn.calls
             if (calls.isEmpty()) {
-                // Some models answer in plain text in spite of the instructions. The text is still good, it just has no cards.
-                turn.text?.let { text -> return reply(buildJsonObject { put("text", text) }, tools, cost, step) }
-                messages += message("user", "(Your answer was empty. Please use the reply tool.)")
+                val text = turn.text
+                if (text == null) {
+                    messages += message("user", "(Your answer was empty. Please use the reply tool.)")
+                    continue
+                }
+                // Some models write the arguments of the reply tool into their text instead of calling it.
+                val written = argumentsIn(text)
+                val strangers = written?.let { strangers(it, tools) }.orEmpty()
+                val full = last || cost >= cap
+                if (written != null && (full || corrected || strangers.isEmpty())) return reply(written, tools, cost, step)
+                if (written == null && (full || plain != null)) return reply(buildJsonObject { put("text", text) }, tools, cost, step)
+                messages += turn.message
+                if (written != null) {
+                    corrected = true
+                    messages += message("user", "(${madeUp(strangers)})")
+                } else {
+                    plain = buildJsonObject { put("text", text) }
+                    messages += message("user", "($NOT_A_CALL)")
+                }
                 continue
             }
+            plain = null
             messages += turn.message
 
             var failed = false
@@ -93,7 +117,7 @@ class Assistant(
                 // Asked for once. After that the cards are simply left out.
                 strangers.isNotEmpty() && !corrected -> {
                     corrected = true
-                    "These IDs didn't come from a tool: ${strangers.joinToString(", ")}. Reply again with IDs from tool results, or without these cards."
+                    madeUp(strangers)
                 }
                 else -> return reply(written, tools, cost, step)
             }
@@ -115,6 +139,19 @@ class Assistant(
             }
         }
     }
+
+    /** The arguments of the reply tool, when [text] has them as JSON, perhaps with words or a code fence around it. */
+    private fun argumentsIn(text: String): JsonObject? {
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        if (start < 0 || end < start) return null
+        val json = parseObject(text.substring(start, end + 1)) ?: return null
+        // The whole call may be there too, as {"name": "reply", "arguments": {...}}.
+        return (json.child("arguments") ?: json).takeIf { it.text("text") != null }
+    }
+
+    private fun madeUp(ids: List<String>) =
+        "These IDs didn't come from a tool: ${ids.joinToString(", ")}. Reply again with IDs from tool results, or without these cards."
 
     private fun cardRef(card: JsonObject, tools: Tools): Ref? =
         Ref.parse(card.text("id").orEmpty())?.takeIf { it.kind != Ref.COLLECTION && tools.knows(it) }
@@ -249,6 +286,8 @@ class Assistant(
         const val MAX_CARDS = 10
         const val MAX_OUTSIDE = 5
         const val SEARCHES_SHOWN = 3
+        const val NOT_A_CALL = "The user hasn't seen this, because it wasn't sent with a tool. If you still need to look something up, do that now. " +
+            "Otherwise call the reply tool, in the user's language, with the music in \"cards\" or \"discoveries\" and not in the text."
         const val NOT_JSON = "The arguments weren't a JSON object, or they were cut off. Send them again, and shorter."
     }
 }

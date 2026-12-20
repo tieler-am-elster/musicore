@@ -113,7 +113,7 @@ class AssistantTest {
             calls("propose_changes" to """{"operations":[]}"""),
             calls("drop_tables" to "{}"),
             calls("search_library" to "{not json"),
-            says("I couldn't do that."),
+            calls("reply" to """{"text":"I couldn't do that."}"""),
         )
         val reply = answer(model)
         val error = model.result(1).text("error")!!
@@ -135,7 +135,36 @@ class AssistantTest {
 
     @Test
     fun anEmptyAnswerGetsAnotherTry() {
-        assertEquals("Hi.", (answer(ScriptedModel(says(null), says("Hi."))).blocks.single() as ReplyBlock.Text).text)
+        assertEquals("Hi.", (answer(ScriptedModel(says(null), calls("reply" to """{"text":"Hi."}"""))).blocks.single() as ReplyBlock.Text).text)
+    }
+
+    @Test
+    fun aReplyWrittenAsTextStillCounts() {
+        val arguments = """{"text":"One slow song.","cards":[{"id":"s$roads","reason":"Sad."}]}"""
+        for (text in listOf(arguments, "Here you go.\n\n```json\n$arguments\n```", """{"name":"reply","arguments":$arguments}""")) {
+            val reply = answer(ScriptedModel(findRoads, says(text)))
+            assertEquals("One slow song.", (reply.blocks.first() as ReplyBlock.Text).text)
+            assertEquals(listOf("s$roads Roads by Portishead"), reply.shown)
+            assertEquals(json(arguments), json(reply.written))
+        }
+        // Made-up IDs are sent back here too.
+        val reply = answer(ScriptedModel(findRoads, says("""{"text":"Two.","cards":[{"id":"s101","reason":"x"}]}"""), says(arguments)))
+        assertEquals(listOf("s$roads Roads by Portishead"), reply.shown)
+    }
+
+    @Test
+    fun aPlainAnswerIsAskedForAgainOnce() {
+        val model = ScriptedModel(says("Let me look."), findRoads, calls("reply" to """{"text":"Found it."}"""))
+        assertEquals("Found it.", (answer(model).blocks.single() as? ReplyBlock.Text)?.text)
+        assertEquals(listOf(null, ChatService.ANY_TOOL, null), model.forced)
+
+        assertEquals(listOf(ReplyBlock.Text("Still no tool.")), answer(ScriptedModel(says("No tool."), says("Still no tool."))).blocks)
+    }
+
+    @Test
+    fun aPlainAnswerIsKeptWhenTheModelCannotBeMadeToUseATool() {
+        val model = ChatService { _, _, mustCall -> if (mustCall == null) says("Hi.") else throw ModelException("not supported", retry = false) }
+        assertEquals(listOf(ReplyBlock.Text("Hi.")), answer(model).blocks)
     }
 
     @Test
@@ -167,7 +196,7 @@ class AssistantTest {
     @Test
     fun onlyTroubleThatMayPassIsRetried() {
         var tries = 0
-        val busy = ChatService { _, _, _ -> if (++tries < 3) throw ModelException("busy", retry = true) else says("Hi.") }
+        val busy = ChatService { _, _, _ -> if (++tries < 3) throw ModelException("busy", retry = true) else calls("reply" to """{"text":"Hi."}""") }
         answer(busy)
         assertEquals(3, tries)
 
