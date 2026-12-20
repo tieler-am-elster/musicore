@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Links
+import com.vldrzh.musicore.MusicoreApplication
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
 import kotlin.math.PI
@@ -215,9 +217,11 @@ fun initials(name: String): String =
 @Composable
 fun BoxScope.Cover(videoId: String, large: Boolean = false) {
     var missing by remember(videoId) { mutableStateOf(false) }
+    val covers = (LocalContext.current.applicationContext as MusicoreApplication).covers
     AsyncImage(
         Links.cover(videoId, large && !missing),
         contentDescription = null,
+        imageLoader = if (large) covers.tiles else covers.songs,
         modifier = Modifier.matchParentSize(),
         contentScale = ContentScale.Crop,
         onError = { if (large) missing = true },

@@ -15,12 +15,13 @@ class MainActivity : ComponentActivity() {
     private val sort: SortViewModel by viewModels()
     private val assistant: AssistantViewModel by viewModels()
     private val add: AddMusicViewModel by viewModels()
+    private val storage: StorageViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MusicoreTheme { MusicoreApp(library, sort, assistant, add) }
+            MusicoreTheme { MusicoreApp(library, sort, assistant, add, storage) }
         }
     }
 }

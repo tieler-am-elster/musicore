@@ -194,6 +194,18 @@
     <string name="guess">\u0020(a guess)</string>
 
     <!-- Settings -->
+    <string name="general">General</string>
+    <string name="data">Data</string>
+    <string name="space_used">Space used</string>
+    <string name="song_covers">Song covers</string>
+    <string name="tile_covers">Library tile covers</string>
+    <string name="temporary_files">Temporary files</string>
+    <string name="other_data">Settings and app data</string>
+    <string name="clear_caches">Clear caches</string>
+    <string name="clear_caches_note">Your songs, tags and chats stay. Covers load again from YouTube when you next see them.</string>
+    <string name="clear">Clear</string>
+    <string name="clear_size">Clear %1$s</string>
+    <string name="cleared">Cleared %1$s</string>
     <string name="ai_provider">AI provider</string>
     <string name="provider">Provider</string>
     <string name="api_key">API key</string>
