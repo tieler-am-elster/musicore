@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.NoiseMode
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.assistant.ChangeKind
@@ -62,7 +63,7 @@ import com.vldrzh.musicore.assistant.ProposalStatus
 import com.vldrzh.musicore.data.Chat
 
 @Composable
-fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, player: Player, actions: AppActions) {
+fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, player: Player, noise: NoiseMode, actions: AppActions) {
     val chat = assistant.current
     val inLibrary by add.videoIds.collectAsState(initial = emptyList())
     val libraryAlbums by add.albumKeys.collectAsState(initial = emptySet())
@@ -109,7 +110,7 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
         Box(Modifier.weight(1f)) {
-            key(chat?.id) { if (chat == null) NewChat { assistant.draft = it } else Conversation(chat, assistant, cards, actions) }
+            key(chat?.id) { if (chat == null) NewChat(noise) else Conversation(chat, assistant, cards, actions) }
         }
         val chips = rememberLazyListState()
         val position = assistant.chats.indexOfFirst { it.id == chat?.id }
@@ -139,21 +140,12 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
     }
 }
 
-/** A chat without messages, with a few requests to start from. */
+/** A chat without messages: a greeting over the moving background. */
 @Composable
-private fun NewChat(onSuggestion: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        AssistantAvatar()
-        Text(stringResource(R.string.new_chat_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.new_chat_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for (example in Example.entries) {
-            Surface({ onSuggestion(example.request) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Text(example.request, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+private fun NewChat(noise: NoiseMode) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        WelcomeBackground(noise)
+        Text(stringResource(R.string.welcome), style = MaterialTheme.typography.displaySmall)
     }
 }
 

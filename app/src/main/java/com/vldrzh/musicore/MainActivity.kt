@@ -23,6 +23,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A fresh start, not a rotation or a return after the system freed memory, begins with an empty chat.
+        if (savedInstanceState == null) assistant.newChat()
         setContent {
             MusicoreTheme(settings) { MusicoreApp(library, sort, descriptions, assistant, add, storage, settings, structure) }
         }
