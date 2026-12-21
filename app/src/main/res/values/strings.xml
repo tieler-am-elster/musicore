@@ -26,8 +26,7 @@
     <!-- Assistant -->
     <string name="manage_chats">Manage chats</string>
     <string name="new_chat">New chat</string>
-    <string name="new_chat_title">What do you want to hear?</string>
-    <string name="new_chat_note">Ask for music, or for changes to your library. For example:</string>
+    <string name="welcome">Welcome.</string>
     <string name="chat_options">Chat options</string>
     <string name="options_for">Options for %1$s</string>
     <string name="rename">Rename</string>
@@ -369,6 +368,11 @@
     <string name="accent_green">Green</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_plum">Plum</string>
+    <string name="start_screen">Open the app on</string>
+    <string name="welcome_background">Welcome background</string>
+    <string name="noise_off">Off</string>
+    <string name="noise_subtle">Subtle</string>
+    <string name="noise_lively">Lively</string>
     <string name="colour_source">Colour source</string>
     <string name="wallpaper_colours">Use wallpaper colours</string>
     <string name="wallpaper_note">Android 12 and newer. Replaces the accent above.</string>

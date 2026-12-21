@@ -41,6 +41,7 @@ import com.vldrzh.musicore.AppSettingsViewModel
 import com.vldrzh.musicore.Connection
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
+import com.vldrzh.musicore.NoiseMode
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
 import com.vldrzh.musicore.StorageViewModel
@@ -163,6 +164,16 @@ private fun AppearancePage(settings: AppSettingsViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+    SettingsGroup(R.string.start_screen) {
+        for ((tab, label) in listOf(Tab.ASSISTANT to R.string.assistant, Tab.LIBRARY to R.string.library, Tab.SAVED to R.string.saved)) {
+            radio(stringResource(label), "", settings.startTab == tab) { settings.chooseStartTab(tab) }
+        }
+    }
+    SettingsGroup(R.string.welcome_background) {
+        for ((mode, label) in listOf(NoiseMode.OFF to R.string.noise_off, NoiseMode.SUBTLE to R.string.noise_subtle, NoiseMode.LIVELY to R.string.noise_lively)) {
+            radio(stringResource(label), "", settings.noise == mode) { settings.chooseNoise(mode) }
         }
     }
     if (wallpaper) {
