@@ -13,6 +13,7 @@ import com.vldrzh.musicore.ui.MusicoreTheme
 class MainActivity : ComponentActivity() {
     private val library: LibraryViewModel by viewModels()
     private val sort: SortViewModel by viewModels()
+    private val descriptions: DescriptionViewModel by viewModels()
     private val assistant: AssistantViewModel by viewModels()
     private val add: AddMusicViewModel by viewModels()
     private val storage: StorageViewModel by viewModels()
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MusicoreTheme(settings) { MusicoreApp(library, sort, assistant, add, storage, settings) }
+            MusicoreTheme(settings) { MusicoreApp(library, sort, descriptions, assistant, add, storage, settings) }
         }
     }
 }

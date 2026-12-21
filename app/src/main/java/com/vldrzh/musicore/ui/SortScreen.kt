@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
@@ -32,7 +34,7 @@ import java.util.Locale
 
 /** Starts a sorting run and follows it. The run itself goes on in the background. */
 @Composable
-fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActions) {
+fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: DescriptionViewModel, actions: AppActions) {
     val total by library.trackCount.collectAsState(initial = 0)
     val sorted by sort.sortedCount.collectAsState(initial = 0)
     val examples by sort.examples.collectAsState(initial = emptyList())
@@ -40,6 +42,7 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActio
     val current = run
     val active = current?.active == true
     val scheme = MaterialTheme.colorScheme
+    LaunchedEffect(Unit) { descriptions.refresh() }
 
     Column(Modifier.navigationBarsPadding()) {
         TopBar(stringResource(R.string.sort_with_ai), onBack = actions.navigator::back) {
@@ -75,6 +78,7 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActio
                 current.error?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
             sort.problem?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
+            DescriptionsSection(descriptions, sorting = active, hasSongs = total > 0)
             if (examples.isNotEmpty()) {
                 Text(stringResource(R.string.sorted_latest), style = MaterialTheme.typography.titleSmall, color = scheme.primary)
                 examples.forEach { SortedRow(it) }
@@ -96,6 +100,49 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, actions: AppActio
             text = { Text(stringResource(R.string.offer_text, offer.model, money(offer.estimate), money(offer.cap))) },
             confirmButton = { TextButton(onClick = sort::accept) { Text(stringResource(R.string.start)) } },
             dismissButton = { TextButton(onClick = sort::decline) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** Writes the descriptions of collections, artists, genres and moods that have none. */
+@Composable
+private fun DescriptionsSection(descriptions: DescriptionViewModel, sorting: Boolean, hasSongs: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val run = descriptions.run
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.descriptions), style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+        Text(
+            when {
+                descriptions.running -> stringResource(R.string.describe_running, run?.written ?: 0, run?.total ?: 0)
+                descriptions.missing == 0 -> stringResource(R.string.describe_all_done)
+                else -> stringResource(R.string.describe_intro, descriptions.missing)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (descriptions.running) {
+            val total = run?.total ?: 0
+            if (total == 0) LinearWavyProgressIndicator(Modifier.fillMaxWidth()) else LinearWavyProgressIndicator({ (run?.written ?: 0).toFloat() / total }, Modifier.fillMaxWidth())
+        }
+        if (run != null && !descriptions.running) {
+            Text(stringResource(R.string.describe_result, run.written, money(run.spent)), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            if (run.capReached) Text(stringResource(R.string.sort_capped), style = MaterialTheme.typography.bodyMedium)
+        }
+        descriptions.problem?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
+        when {
+            descriptions.running -> TextButton(descriptions::stop) { Text(stringResource(R.string.stop)) }
+            !descriptions.hasKey -> Unit
+            else -> TextButton(descriptions::prepare, enabled = !descriptions.checking && !sorting && hasSongs && descriptions.missing > 0) {
+                Text(stringResource(R.string.write_descriptions))
+            }
+        }
+    }
+    descriptions.offer?.let { offer ->
+        AlertDialog(
+            onDismissRequest = descriptions::decline,
+            title = { Text(stringResource(R.string.describe_offer_title, offer.items)) },
+            text = { Text(stringResource(R.string.describe_offer_text, offer.model, money(offer.estimate), money(offer.cap))) },
+            confirmButton = { TextButton(onClick = descriptions::accept) { Text(stringResource(R.string.start)) } },
+            dismissButton = { TextButton(onClick = descriptions::decline) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

@@ -12,6 +12,9 @@ data class Artist(
     val name: String,
     /** YouTube Music channel ID; null when YouTube Music gives only a name. */
     val channelId: String? = null,
+    /** Text about the artist; see [Origin] for who wrote it. Null until someone does. */
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(
@@ -28,6 +31,8 @@ data class Album(
     val year: Int? = null,
     /** YouTube Music album ID. */
     val browseId: String? = null,
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(
@@ -61,6 +66,8 @@ data class Playlist(
     val youtubeId: String? = null,
     /** Set once the user has edited the collection by hand. The assistant then leaves it alone. */
     @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(
