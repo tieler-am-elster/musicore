@@ -13,7 +13,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
         Tag::class, TrackTag::class, TrackProfile::class, BlockedTag::class,
     ],
     version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun musicDao(): MusicDao
@@ -28,6 +28,7 @@ abstract class MusicDatabase : RoomDatabase() {
         fun open(context: Context, name: String = "musicore.db"): MusicDatabase =
             Room.databaseBuilder<MusicDatabase>(context, name)
                 .setDriver(BundledSQLiteDriver())
+                .addMigrations(MIGRATION_3_4)
                 .build()
     }
 }
