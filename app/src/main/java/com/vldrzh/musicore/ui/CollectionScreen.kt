@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -149,9 +147,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                     IconAction(Icons.More, stringResource(R.string.more_options), { menu = true })
                     DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp)) {
                         if (link != null) {
-                            for (player in listOf(library.player, library.player.other)) {
-                                DropdownMenuItem({ Text(stringResource(R.string.open_in, player.label)) }, { menu = false; actions.play(link, player) })
-                            }
+                            DropdownMenuItem({ Text(stringResource(R.string.open_in, library.player.label)) }, { menu = false; actions.play(link, null) })
                         }
                         DropdownMenuItem(
                             { Text(stringResource(R.string.add_all_to_saved)) },

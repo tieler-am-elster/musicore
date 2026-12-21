@@ -15,11 +15,8 @@
     <string name="open_with">Open with</string>
     <string name="open_in">Open in %1$s</string>
     <string name="open_label">Open %1$s in a player</string>
-    <string name="other_players">More ways to open</string>
     <string name="search">Search</string>
     <string name="search_in">Search in %1$s</string>
-    <string name="copy_link">Copy link</string>
-    <string name="link_copied">Link copied</string>
     <string name="save">Save to favourites</string>
     <plurals name="songs">
         <item quantity="one">%1$d song</item>
@@ -188,7 +185,6 @@
     <string name="song_known">%1$s is already in your library</string>
 
     <!-- Collection -->
-    <string name="more_options">More options</string>
     <string name="ai">AI</string>
     <string name="no_description">No description yet.</string>
     <string name="ai_written">Written by AI</string>
@@ -406,7 +402,7 @@
     <string name="saved_for_later">No Inbox yet</string>
     <string name="saved_for_later_note">Until it is built, Add to library opens a search where you pick the right song, and the Inbox choice above does nothing.</string>
 
-    <string name="preferred_player">Preferred player</string>
+    <string name="preferred_player">Default player</string>
     <string name="metrolist_player_note">Opens the album or search straight in the app</string>
     <string name="yt_player_note">Opens the album or search in YouTube Music</string>
     <string name="when_opening">When opening</string>
@@ -414,8 +410,6 @@
     <string name="ask_every_time_note">Choose a player on each tap</string>
     <string name="search_fallback">Open in another app if needed</string>
     <string name="search_fallback_note">If the player isn\'t installed, open the link in any app that can. Off shows a message instead.</string>
-    <string name="other_player_title">The other player stays one tap away</string>
-    <string name="other_player_note">Every card has an arrow next to Open in with the other choice.</string>
 
     <string name="provider_receives">What the AI provider receives</string>
     <string name="sent_title">Sent with your requests</string>

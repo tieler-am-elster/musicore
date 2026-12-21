@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -203,23 +203,16 @@ private fun SuggestionCover(suggestion: Suggestion, modifier: Modifier, shape: S
 /** Opens the suggestion in a player, or a search for it when it is from outside the library; also adds it to the library. */
 @Composable
 private fun SuggestionActions(suggestion: Suggestion, cards: CardContext, stacked: Boolean) {
-    val context = LocalContext.current
     val player = cards.player
     val link = suggestion.link()
-    val copied = stringResource(R.string.link_copied)
     val outside = suggestion is Suggestion.Outside
     val openLabel = if (outside) R.string.search_in else R.string.open_in
     val open = @Composable { modifier: Modifier ->
-        SplitAction(
-            stringResource(openLabel, player.label),
-            if (outside) Icons.Search else Icons.Open,
-            onClick = { cards.actions.play(link, null) },
-            choices = listOf(
-                MenuChoice(stringResource(openLabel, player.other.label)) { cards.actions.play(link, player.other) },
-                MenuChoice(stringResource(R.string.copy_link)) { Links.copy(context, link); cards.actions.notify(copied, null) },
-            ),
-            modifier = modifier,
-        )
+        // Always the player chosen in Settings.
+        FilledTonalButton({ cards.actions.play(link, null) }, modifier.height(40.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
+            Icon(if (outside) Icons.Search else Icons.Open, null, Modifier.size(18.dp))
+            Text(stringResource(openLabel, player.label), Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
     val add = @Composable { modifier: Modifier ->
         if (suggestion is Suggestion.Song) {

@@ -256,7 +256,6 @@ private fun PlaybackPage(library: LibraryViewModel, settings: AppSettingsViewMod
     SettingsGroup(R.string.when_opening) {
         switch(stringResource(R.string.ask_every_time), stringResource(R.string.ask_every_time_note), settings.askEveryTime.value, settings.askEveryTime::set)
         switch(stringResource(R.string.search_fallback), stringResource(R.string.search_fallback_note), settings.searchFallback.value, settings.searchFallback::set)
-        info(Icons.Info, stringResource(R.string.other_player_title), stringResource(R.string.other_player_note))
     }
 }
 
