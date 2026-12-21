@@ -270,8 +270,8 @@ private fun GroupTile(index: Int, group: LibraryGroup, selected: Boolean, onClic
             )
             group.coverId?.let { Cover(it, large = true) }
             if (selected) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Check, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .8f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Check, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
         }

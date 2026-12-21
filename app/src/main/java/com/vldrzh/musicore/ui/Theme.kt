@@ -32,7 +32,10 @@ private val Dark = darkColorScheme(
     primary = Color(0xFF9ECAFF), onPrimary = Color(0xFF003258),
     primaryContainer = Color(0xFF00497D), onPrimaryContainer = Color(0xFFD1E4FF),
     secondary = Color(0xFFBBC7DB), secondaryContainer = Color(0xFF3B4858), onSecondaryContainer = Color(0xFFD7E3F8),
-    tertiary = Color(0xFFE6BAD7), tertiaryContainer = Color(0xFF5D3C55), onTertiaryContainer = Color(0xFFFFD7F1),
+    tertiary = Color(0xFFE6BAD7), onTertiary = Color(0xFF44263E), tertiaryContainer = Color(0xFF5D3C55), onTertiaryContainer = Color(0xFFFFD7F1),
+    onSecondary = Color(0xFF253140), surfaceVariant = Color(0xFF46464F), surfaceDim = Color(0xFF121318), surfaceBright = Color(0xFF38393F),
+    surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1B1B21), surfaceContainerHighest = Color(0xFF34343A),
+    inverseSurface = Color(0xFFE4E1E9), inverseOnSurface = Color(0xFF303036), inversePrimary = Color(0xFF0061A4), surfaceTint = Color(0xFF9ECAFF),
 )
 
 private val Light = lightColorScheme(
@@ -43,7 +46,10 @@ private val Light = lightColorScheme(
     primary = Color(0xFF0061A4), onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFD1E4FF), onPrimaryContainer = Color(0xFF001D36),
     secondary = Color(0xFF535F70), secondaryContainer = Color(0xFFD7E3F8), onSecondaryContainer = Color(0xFF101C2B),
-    tertiary = Color(0xFF77536D), tertiaryContainer = Color(0xFFFFD7F1), onTertiaryContainer = Color(0xFF2D1228),
+    tertiary = Color(0xFF77536D), onTertiary = Color(0xFFFFFFFF), tertiaryContainer = Color(0xFFFFD7F1), onTertiaryContainer = Color(0xFF2D1228),
+    onSecondary = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFE3E1EC), surfaceDim = Color(0xFFDBD9E0), surfaceBright = Color(0xFFFBF8FF),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF5F2FA), surfaceContainerHighest = Color(0xFFE3E1E9),
+    inverseSurface = Color(0xFF303036), inverseOnSurface = Color(0xFFF2EFF7), inversePrimary = Color(0xFF9ECAFF), surfaceTint = Color(0xFF0061A4),
 )
 
 private val Type = Typography().run {
