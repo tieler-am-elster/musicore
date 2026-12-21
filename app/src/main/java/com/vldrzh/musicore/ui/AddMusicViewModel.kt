@@ -8,6 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vldrzh.musicore.MusicoreApplication
+import com.vldrzh.musicore.youtube.AlbumHit
+import com.vldrzh.musicore.youtube.ArtistHit
+import com.vldrzh.musicore.youtube.FoundAlbum
 import com.vldrzh.musicore.youtube.FoundSong
 import com.vldrzh.musicore.youtube.YouTubeMusic
 import java.io.IOException
@@ -29,8 +32,13 @@ sealed interface SearchState {
     data object Idle : SearchState
     data object Searching : SearchState
     data class Found(val songs: List<FoundSong>) : SearchState
+    data class FoundAlbums(val albums: List<AlbumHit>) : SearchState
+    data class FoundArtists(val artists: List<ArtistHit>) : SearchState
     data object Failed : SearchState
 }
+
+/** What a search looks for. */
+enum class SearchKind { SONGS, ALBUMS, ARTISTS }
 
 /** What the user fills in before a song is added. */
 data class SongDraft(
@@ -79,8 +87,116 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
     /** The songs picked from search results, in the order they were picked. They stay while the user searches for something else. */
     var selection by mutableStateOf(emptyList<FoundSong>())
         private set
+    /** Albums and artists picked from search results, by their browse IDs; artists stand for all their albums. */
+    var pickedAlbums by mutableStateOf(emptyList<AlbumHit>())
+        private set
+    var pickedArtists by mutableStateOf(emptyList<ArtistHit>())
+        private set
     var bulk: BulkState by mutableStateOf(BulkState.Idle)
         private set
+    var kind by mutableStateOf(SearchKind.SONGS)
+        private set
+
+    /** Switches what the search looks for and, when there are words to search, looks again. */
+    fun showKind(next: SearchKind) {
+        if (next == kind) return
+        kind = next
+        if (query.isBlank()) search = SearchState.Idle else search()
+    }
+
+    fun toggle(album: AlbumHit) {
+        pickedAlbums = if (pickedAlbums.any { it.browseId == album.browseId }) pickedAlbums.filter { it.browseId != album.browseId } else pickedAlbums + album
+        bulk = BulkState.Idle
+    }
+
+    fun toggle(artist: ArtistHit) {
+        pickedArtists = if (pickedArtists.any { it.channelId == artist.channelId }) pickedArtists.filter { it.channelId != artist.channelId } else pickedArtists + artist
+        bulk = BulkState.Idle
+    }
+
+    /** How many things are picked in the list that shows. */
+    val pickedCount: Int get() = when (kind) {
+        SearchKind.SONGS -> selection.size
+        SearchKind.ALBUMS -> pickedAlbums.size
+        SearchKind.ARTISTS -> pickedArtists.size
+    }
+
+    fun clearPicked() {
+        when (kind) {
+            SearchKind.SONGS -> clearSelection()
+            SearchKind.ALBUMS -> pickedAlbums = emptyList()
+            SearchKind.ARTISTS -> pickedArtists = emptyList()
+        }
+        bulk = BulkState.Idle
+    }
+
+    /** Adds what is picked in the list that shows; [done] is as in [addSelected]. */
+    fun addPicked(sortWithAi: Boolean, done: (added: Int, sorted: Int, undo: (() -> Unit)?) -> Unit) {
+        when (kind) {
+            SearchKind.SONGS -> addSelected(sortWithAi, done)
+            SearchKind.ALBUMS -> addPickedAlbums(sortWithAi, done)
+            SearchKind.ARTISTS -> addPickedArtists(sortWithAi, done)
+        }
+    }
+
+    private fun addPickedAlbums(sortWithAi: Boolean, done: (Int, Int, (() -> Unit)?) -> Unit) {
+        val wanted = pickedAlbums
+        runBulk(done, onDone = { pickedAlbums = emptyList() }) {
+            val albums = wanted.mapNotNull { YouTubeMusic.album(it.browseId) }
+            if (albums.isEmpty()) throw IOException("No album could be read")
+            addSongs(albums, sortWithAi)
+        }
+    }
+
+    /** An artist stands for the albums, singles and EPs on their YouTube Music page. */
+    private fun addPickedArtists(sortWithAi: Boolean, done: (Int, Int, (() -> Unit)?) -> Unit) {
+        val wanted = pickedArtists
+        runBulk(done, onDone = { pickedArtists = emptyList() }) {
+            val hits = wanted.flatMap { YouTubeMusic.artistAlbums(it.channelId) }.distinctBy { it.browseId }
+            if (hits.isEmpty()) throw ModelException(getApplication<Application>().getString(R.string.artist_no_albums), retry = false)
+            // One album that can't be read doesn't stop the others.
+            val albums = hits.mapNotNull { try { YouTubeMusic.album(it.browseId) } catch (e: IOException) { null } }
+            if (albums.isEmpty()) throw IOException("No album could be read")
+            addSongs(albums, sortWithAi)
+        }
+    }
+
+    /** What a bulk add gave: the IDs of the songs added and how many the AI sorted. */
+    private class Added(val ids: List<Long>, val sorted: Int)
+
+    private fun runBulk(done: (Int, Int, (() -> Unit)?) -> Unit, onDone: () -> Unit, work: suspend () -> Added) {
+        if (bulk == BulkState.Working) return
+        bulk = BulkState.Working
+        viewModelScope.launch {
+            try {
+                val result = work()
+                onDone()
+                bulk = BulkState.Idle
+                done(result.ids.size, result.sorted, if (result.ids.isEmpty()) null else ({
+                    viewModelScope.launch { result.ids.forEach { dao.remove(it) } }
+                }))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                Log.w("Musicore", "Adding music failed", e)
+                bulk = BulkState.Failed(reasonOf(e))
+            }
+        }
+    }
+
+    /**
+     * Adds the songs of [albums] the library lacks. With [sortWithAi] the model first gives them genres, moods and
+     * scales, so a failure of the model adds nothing.
+     */
+    private suspend fun addSongs(albums: List<FoundAlbum>, sortWithAi: Boolean): Added {
+        val have = dao.videoIds().first().toHashSet()
+        val fresh = albums.flatMap { it.songs }.filter { it.videoId !in have }.distinctBy { it.videoId }
+        val sorts = if (sortWithAi && fresh.isNotEmpty()) askModel(fresh.mapIndexed { i, s -> SongInfo(i.toLong(), s.title, s.artist, s.album, s.year) }) else emptyMap()
+        val ids = fresh.map { dao.add(it, emptyList(), emptyList(), liked = false) }
+        sortDao.save(ids.mapIndexedNotNull { i, id -> id?.let { sorts[i.toLong()]?.let { sort -> id to sort } } }.toMap(), settings.model)
+        addedAlbums += albums.map { albumKey(it.title, it.artist) }
+        return Added(ids.filterNotNull(), ids.indices.count { ids[it] != null && sorts.containsKey(it.toLong()) })
+    }
 
     /** True while the AI writes the tags for the song in the form. */
     var writingTags by mutableStateOf(false)
@@ -178,6 +294,8 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
     fun startOver() {
         clearSearch()
         clearSelection()
+        pickedAlbums = emptyList()
+        pickedArtists = emptyList()
     }
 
     /** Empties the search, keeping the selected songs. */
@@ -196,7 +314,15 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
         searching = viewModelScope.launch {
             search = try {
                 val id = YouTubeMusic.videoId(text)
-                SearchState.Found(if (id == null) YouTubeMusic.search(text) else listOfNotNull(YouTubeMusic.song(id)))
+                // A pasted link is always one song.
+                if (id != null) {
+                    kind = SearchKind.SONGS
+                    SearchState.Found(listOfNotNull(YouTubeMusic.song(id)))
+                } else when (kind) {
+                    SearchKind.SONGS -> SearchState.Found(YouTubeMusic.search(text))
+                    SearchKind.ALBUMS -> SearchState.FoundAlbums(YouTubeMusic.searchAlbums(text))
+                    SearchKind.ARTISTS -> SearchState.FoundArtists(YouTubeMusic.searchArtists(text))
+                }
             } catch (e: IOException) {
                 Log.w("Musicore", "YouTube Music search failed", e)
                 SearchState.Failed

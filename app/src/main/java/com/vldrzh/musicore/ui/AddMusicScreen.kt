@@ -58,6 +58,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.data.albumKey
+import com.vldrzh.musicore.youtube.AlbumHit
+import com.vldrzh.musicore.youtube.ArtistHit
 import com.vldrzh.musicore.youtube.FoundSong
 
 /** Finds a song on YouTube Music, by name or by link. */
@@ -77,14 +80,17 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
     }
     LaunchedEffect(Unit) { if (add.search == SearchState.Idle) field.requestFocus() }
 
+    val libraryAlbums by add.albumKeys.collectAsState(initial = emptySet())
     val picked = add.selection
     val chosen = remember(picked) { picked.map { it.videoId }.toHashSet() }
+    val pickedAlbums = add.pickedAlbums
+    val pickedArtists = add.pickedArtists
     val bulk = add.bulk
     val resources = LocalContext.current.resources
     LaunchedEffect(bulk) { if (bulk is BulkState.Failed) actions.notify(bulk.reason, null) }
     val addSelected = { sortWithAi: Boolean ->
         focus.clearFocus()
-        add.addSelected(sortWithAi) { added, sorted, undo ->
+        add.addPicked(sortWithAi) { added, sorted, undo ->
             actions.notify(
                 when {
                     added == 0 -> resources.getString(R.string.songs_known)
@@ -110,6 +116,11 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                 IconAction(Icons.Close, stringResource(R.string.clear_search), { add.clearSearch(); field.requestFocus() })
             }),
         )
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectChip(stringResource(R.string.kind_songs), add.kind == SearchKind.SONGS) { add.showKind(SearchKind.SONGS) }
+            SelectChip(stringResource(R.string.kind_albums), add.kind == SearchKind.ALBUMS) { add.showKind(SearchKind.ALBUMS) }
+            SelectChip(stringResource(R.string.kind_artists), add.kind == SearchKind.ARTISTS) { add.showKind(SearchKind.ARTISTS) }
+        }
         when (val state = add.search) {
             SearchState.Idle -> EmptyState(stringResource(R.string.add_intro)) { TypeInButton(typeIn) }
             SearchState.Searching ->
@@ -118,6 +129,30 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                 TextButton(search) { Text(stringResource(R.string.try_again)) }
                 TypeInButton(typeIn)
             }
+            is SearchState.FoundAlbums ->
+                if (state.albums.isEmpty()) {
+                    EmptyState(stringResource(R.string.youtube_no_albums)) { }
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(state.albums, key = { it.browseId }) { hit ->
+                            val title = hit.title
+                            val artist = hit.details.firstOrNull { it.length > 0 && it != "Album" && it != "EP" && it != "Single" && !it.all(Char::isDigit) }
+                            val known = albumKey(title, artist.orEmpty()) in libraryAlbums || albumKey(title, artist.orEmpty()) in add.addedAlbums
+                            PickRow(hit.browseId, title, hit.details.filter { it.isNotEmpty() }.joinToString(" · "), known, pickedAlbums.any { it.browseId == hit.browseId }) { add.toggle(hit) }
+                        }
+                    }
+                }
+            is SearchState.FoundArtists ->
+                if (state.artists.isEmpty()) {
+                    EmptyState(stringResource(R.string.youtube_no_artists)) { }
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        item { Text(stringResource(R.string.artist_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp)) }
+                        items(state.artists, key = { it.channelId }) { hit ->
+                            PickRow(hit.channelId, hit.name, hit.details.joinToString(" · "), false, pickedArtists.any { it.channelId == hit.channelId }) { add.toggle(hit) }
+                        }
+                    }
+                }
             is SearchState.Found ->
                 if (state.songs.isEmpty()) {
                     EmptyState(stringResource(R.string.youtube_empty)) { TypeInButton(typeIn) }
@@ -138,13 +173,13 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
         }
     }
     AnimatedVisibility(
-        picked.isNotEmpty(),
+        add.pickedCount > 0,
         Modifier.align(Alignment.BottomCenter).padding(16.dp),
         enter = fadeIn() + slideInVertically { it },
         exit = fadeOut() + slideOutVertically { it },
     ) {
         val working = bulk == BulkState.Working
-        SelectionBar(picked.size, { if (!working) add.clearSelection() }) { tint ->
+        SelectionBar(add.pickedCount, { if (!working) add.clearPicked() }) { tint ->
             if (working) {
                 CircularProgressIndicator(Modifier.size(24.dp), color = tint, strokeWidth = 2.dp)
             } else {
@@ -153,6 +188,35 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
             }
         }
     }
+    }
+}
+
+/** An album or artist from search: tapping picks it together with others. */
+@Composable
+private fun PickRow(id: String, title: String, detail: String, known: Boolean, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
+            .clickable(enabled = !known, onClick = onSelect)
+            .heightIn(min = 72.dp).padding(start = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallCover(id.hashCode(), title, id)
+        RowText(title, detail, Modifier.weight(1f).padding(horizontal = 12.dp))
+        if (known) {
+            Badge(stringResource(R.string.in_library), icon = Icons.Check)
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                if (selected) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                } else {
+                    Icon(Icons.Plus, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
