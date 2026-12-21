@@ -9,6 +9,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -239,7 +241,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                 }
                 item { ChipRow(categories, picked, { picked = it; selected = emptyList() }, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 // The same song can be in a playlist twice, so its ID alone can't be the key.
-                itemsIndexed(shown, key = { index, song -> "$index/${song.id}" }) { _, song ->
+                itemsIndexed(shown, key = { index, song -> "$index/${song.id}" }) { index, song ->
                     val select = { selected = if (song.id in selected) selected - song.id else selected + song.id }
                     SongRow(
                         song,
@@ -250,6 +252,11 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                         onText = { if (selected.isEmpty()) actions.navigator.open(Route(Place.TAGS, song.id)) else select() },
                         onOpen = { actions.play(Links.song(song.videoId), null) },
                         onMenu = { single = song.id; dialog = "track" },
+                        // Positions mean something only in the whole collection, and while nothing is selected.
+                        onReorder = if (inPlaylist && picked == null && selected.isEmpty() && songs.size > 1) ({ steps ->
+                            val to = (index + steps).coerceIn(0, songs.size - 1)
+                            if (to != index) edit(resources.getString(R.string.moved)) { LibraryEdits.moveInCollection(it, route.id, index, to) }
+                        }) else null,
                     )
                 }
             }
@@ -473,7 +480,7 @@ fun DescriptionCard(text: String?, origin: String?, subject: Subject, descriptio
 }
 
 @Composable
-private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onText: () -> Unit, onOpen: () -> Unit, onMenu: () -> Unit) {
+private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onText: () -> Unit, onOpen: () -> Unit, onMenu: () -> Unit, onReorder: ((steps: Int) -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
@@ -496,7 +503,27 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
         }
         SongText(song, detail, onText, Modifier.weight(1f), onLongClick = onMenu)
         IconAction(Icons.Open, stringResource(R.string.open_label, song.title), onOpen)
+        if (onReorder != null) DragHandle(song.title, onReorder)
     }
+}
+
+/** Drag up or down to move a song in its collection; the new place is worked out from how far the finger went. */
+@Composable
+private fun DragHandle(title: String, onReorder: (steps: Int) -> Unit) {
+    var dy by remember { mutableStateOf(0f) }
+    val row = with(androidx.compose.ui.platform.LocalDensity.current) { 76.dp.toPx() }
+    val label = stringResource(R.string.drag_to_reorder, title)
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = label }
+            .pointerInput(row) {
+                detectDragGestures(
+                    onDragStart = { dy = 0f },
+                    onDragEnd = { onReorder((dy / row).let { kotlin.math.round(it).toInt() }); dy = 0f },
+                    onDragCancel = { dy = 0f },
+                ) { change, drag -> change.consume(); dy += drag.y }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Menu, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 private fun inPlaylistNow(route: Route) = route.place == Place.PLAYLIST

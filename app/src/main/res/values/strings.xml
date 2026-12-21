@@ -491,4 +491,5 @@
     <string name="remove_from_saved_menu">Remove from Saved</string>
     <string name="edit_genres_moods">Edit genres and moods</string>
     <string name="song_description">Song description</string>
+    <string name="drag_to_reorder">Drag to move %1$s</string>
 </resources>
