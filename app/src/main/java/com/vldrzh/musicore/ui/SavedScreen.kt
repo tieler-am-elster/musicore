@@ -32,6 +32,7 @@ fun SavedScreen(library: LibraryViewModel, actions: AppActions) {
 
     Column {
         TopBar(stringResource(R.string.saved)) {
+            IconAction(Icons.Stats, stringResource(R.string.statistics), { actions.navigator.open(Route(Place.STATS)) })
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
         Text(

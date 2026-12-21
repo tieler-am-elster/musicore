@@ -283,6 +283,48 @@
     <string name="review_intro">Your playlists are now collections. Next, the AI can sort the songs into moods and genres.</string>
     <string name="start_over">Start over</string>
 
+    <!-- Statistics -->
+    <string name="statistics">Statistics</string>
+    <string name="stats_songs">Songs</string>
+    <string name="stats_artists">Artists</string>
+    <string name="stats_albums">Albums</string>
+    <string name="stats_playlists">Playlists</string>
+    <string name="stats_empty">Nothing to count yet. Import your music first.</string>
+    <string name="stats_genres">Genres</string>
+    <string name="stats_moods">Moods</string>
+    <string name="stats_tagged">%1$s of %2$s songs have one</string>
+    <string name="stats_feel">How the songs feel</string>
+    <string name="stats_feel_intro">How many songs scored 1 to 5. Needs the AI sort; %1$s of %2$s songs are scored.</string>
+    <string name="stats_energy">Energy</string>
+    <string name="stats_tempo">Tempo</string>
+    <string name="stats_complexity">Complexity</string>
+    <string name="stats_top_artists">Top artists</string>
+    <string name="stats_top_albums">Top albums</string>
+    <string name="stats_songs_count">%1$s songs</string>
+    <string name="stats_collections">Collections</string>
+    <string name="stats_playlist_sizes">Biggest playlists</string>
+    <string name="stats_collection_sizes">Biggest structure collections</string>
+    <string name="stats_growth">Library growth</string>
+    <string name="stats_growth_since">Songs added since %1$s. %2$s songs are older than the log and left out of the dates.</string>
+    <string name="stats_growth_none">Growth shows once songs are added. Songs already in the library have no known date.</string>
+    <string name="stats_spend">AI spending</string>
+    <string name="stats_spend_total">Total</string>
+    <string name="stats_spend_requests">Requests</string>
+    <string name="stats_spend_note">Counted since %1$s. Earlier runs weren\'t recorded.</string>
+    <string name="stats_spend_none">No spending recorded yet. It is counted from this version on.</string>
+    <string name="stats_per_month">By month</string>
+    <string name="stats_per_model">By model</string>
+    <string name="stats_opens">Opened in your player</string>
+    <string name="stats_opens_intro">Musicore only sees what you open through it, not what you play afterwards.</string>
+    <string name="stats_opens_total">%1$s opens since %2$s</string>
+    <string name="stats_opens_none">Nothing opened yet. Opens are counted from this version on.</string>
+    <string name="stats_opened_songs">Most opened songs</string>
+    <string name="stats_opened_albums">Most opened albums</string>
+    <string name="stats_opened_artists">Most opened artists</string>
+    <string name="stats_opened_playlists">Most opened playlists</string>
+    <string name="stats_opens_days">Opens in the last 30 days</string>
+    <string name="stats_opens_count">%1$s ×</string>
+
     <!-- Sorting -->
     <string name="sort_with_ai">Sort with AI</string>
     <string name="sort_intro">The AI gives every song its genres, moods and a feel for energy, tempo and complexity. You see the estimated cost before anything starts.</string>

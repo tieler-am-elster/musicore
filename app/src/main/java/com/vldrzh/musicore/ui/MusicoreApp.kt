@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.AppSettingsViewModel
 import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
+import com.vldrzh.musicore.MusicoreApplication
 import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
@@ -104,7 +105,8 @@ fun MusicoreApp(
     }
     fun openIn(link: Uri, player: Player) {
         val fallback = settings.searchFallback.value
-        if (!player.open(context, link, fallback)) notify(if (fallback) noPlayer else context.getString(R.string.player_missing, player.label), null)
+        if (player.open(context, link, fallback)) (context.applicationContext as MusicoreApplication).recordOpen(link.toString())
+        else notify(if (fallback) noPlayer else context.getString(R.string.player_missing, player.label), null)
     }
     val actions = AppActions(
         navigator = navigator,
@@ -117,7 +119,7 @@ fun MusicoreApp(
     BackHandler(navigator.canGoBack) { navigator.back() }
 
     val route = navigator.route
-    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS, Place.ADD, Place.ADD_DETAILS, Place.TAGS)
+    val fullScreen = route.place in setOf(Place.IMPORT, Place.SORT, Place.SETTINGS, Place.CHATS, Place.ADD, Place.ADD_DETAILS, Place.TAGS, Place.STATS)
     Scaffold(
         bottomBar = { if (!fullScreen) NavigationBar(navigator) },
         snackbarHost = {
@@ -154,6 +156,7 @@ fun MusicoreApp(
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)
+                        Place.STATS -> StatsScreen(actions)
                         Place.TAGS -> EditTagsScreen(library, add, shown.id, actions)
                         Place.SETTINGS -> SettingsScreen(shown.id, library, sort, storage, assistant, settings, actions)
                     }

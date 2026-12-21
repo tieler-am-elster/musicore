@@ -1,6 +1,7 @@
 package com.vldrzh.musicore.assistant
 
 import com.vldrzh.musicore.sorting.ModelException
+import com.vldrzh.musicore.data.AiSpend
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -79,7 +80,7 @@ class OpenAiChat(
             if (base == OPENROUTER) put("provider", buildJsonObject { put("require_parameters", true) })
         }
         val (status, text) = post(body.toString())
-        return read(status, text)
+        return read(status, text).also { AiSpend.record(model, it.cost) }
     }
 
     /** A blocked read can't be interrupted, so stopping closes the connection and doesn't wait for it. */

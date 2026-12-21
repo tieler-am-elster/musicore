@@ -114,6 +114,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
         Column {
             TopBar(stringResource(R.string.library)) {
                 IconAction(Icons.Import, stringResource(R.string.import_music), { actions.navigator.open(Route(Place.IMPORT)) })
+                IconAction(Icons.Stats, stringResource(R.string.statistics), { actions.navigator.open(Route(Place.STATS)) })
                 IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
             }
             PillField(
