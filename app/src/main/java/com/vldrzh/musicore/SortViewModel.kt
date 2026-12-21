@@ -8,8 +8,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.vldrzh.musicore.sorting.LibraryResearcher
 import com.vldrzh.musicore.sorting.ModelException
 import com.vldrzh.musicore.sorting.OpenRouter
+import com.vldrzh.musicore.sorting.ResearchWorker
 import com.vldrzh.musicore.sorting.SongSorter
 import com.vldrzh.musicore.sorting.SortEnd
 import com.vldrzh.musicore.sorting.SortSettings
@@ -19,7 +21,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-data class SortOffer(val songs: Int, val estimate: Double, val cap: Double, val model: String)
+/** What the user is asked to approve before a run that costs money. [items] are songs or artists. */
+data class SortOffer(
+    val items: Int,
+    val estimate: Double,
+    val cap: Double,
+    val model: String,
+    val research: Boolean = false,
+    val rescore: Boolean = false,
+)
 
 /** The result of the Settings page's connection test. */
 sealed interface Connection {
@@ -33,10 +43,17 @@ data class SortRun(val active: Boolean, val sorted: Int, val total: Int, val spe
 
 class SortViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = SortSettings(application)
-    private val dao = (application as MusicoreApplication).database.sortDao()
+    private val database = (application as MusicoreApplication).database
+    private val dao = database.sortDao()
+    private val researchDao = database.researchDao()
 
     val sortedCount = dao.sortedCount()
+    val unsureCount = dao.unsureCount()
     val examples = dao.examples(limit = 5)
+    val researchedCount = researchDao.profileCount()
+    val researched = researchDao.researched()
+    val researchedAlbums = researchDao.researchedAlbums()
+    val researchedAlbumCount = researchDao.albumProfileCount()
 
     val model: String get() = settings.model
 
@@ -56,8 +73,11 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     var offer: SortOffer? by mutableStateOf(null)
         private set
 
-    val run: Flow<SortRun?> =
-        WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(SortWorker.WORK).map { infos ->
+    val run: Flow<SortRun?> = runOf(SortWorker.WORK)
+    val researchRun: Flow<SortRun?> = runOf(ResearchWorker.WORK)
+
+    private fun runOf(work: String): Flow<SortRun?> =
+        WorkManager.getInstance(getApplication<Application>()).getWorkInfosForUniqueWorkFlow(work).map { infos ->
             val info = infos.firstOrNull() ?: return@map null
             if (info.state == WorkInfo.State.CANCELLED) return@map null
             val data = if (info.state.isFinished) info.outputData else info.progress
@@ -112,7 +132,13 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Checks the key and works out the cost. Nothing is sent to the model yet. */
-    fun prepare() {
+    fun prepare() = prepare(research = false, rescore = false)
+
+    fun prepareResearch() = prepare(research = true, rescore = false)
+
+    fun prepareRescore() = prepare(research = false, rescore = true)
+
+    private fun prepare(research: Boolean, rescore: Boolean) {
         if (checking || !saveSettings()) return
         val app = getApplication<Application>()
         checking = true
@@ -122,8 +148,27 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
                 val key = settings.apiKey ?: throw ModelException(app.getString(R.string.key_missing), retry = false)
                 val client = OpenRouter(key, settings.model)
                 client.checkKey()
-                val songs = dao.unsorted().size
-                offer = SortOffer(songs, SongSorter.estimate(songs, client.price()), settings.cap, settings.model)
+                offer = if (research) {
+                    val items = researchDao.toResearch(ResearchWorker.TRIAL_ARTISTS, LibraryResearcher.METHOD).size +
+                        researchDao.albumsToResearch(ResearchWorker.TRIAL_ALBUMS, LibraryResearcher.METHOD).size
+                    if (items == 0) {
+                        problem = app.getString(R.string.nothing_to_research)
+                        null
+                    } else {
+                        SortOffer(items, items * LibraryResearcher.ESTIMATE_PER_ITEM, settings.cap, settings.model, research = true)
+                    }
+                } else if (rescore) {
+                    val songs = dao.toRescore().size
+                    if (songs == 0) {
+                        problem = app.getString(R.string.nothing_to_rescore)
+                        null
+                    } else {
+                        SortOffer(songs, SongSorter.estimate(songs, client.price(), rescore = true), settings.cap, settings.model, rescore = true)
+                    }
+                } else {
+                    val songs = dao.unsorted().size
+                    SortOffer(songs, SongSorter.estimate(songs, client.price()), settings.cap, settings.model)
+                }
             } catch (e: IOException) {
                 problem = (e as? ModelException)?.message ?: app.getString(R.string.no_connection)
             } finally {
@@ -133,8 +178,13 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun accept() {
+        val accepted = offer
         offer = null
-        SortWorker.start(getApplication())
+        when {
+            accepted == null -> Unit
+            accepted.research -> ResearchWorker.start(getApplication())
+            else -> SortWorker.start(getApplication(), rescore = accepted.rescore)
+        }
     }
 
     fun decline() {
@@ -142,4 +192,6 @@ class SortViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stop() = SortWorker.stop(getApplication())
+
+    fun stopResearch() = ResearchWorker.stop(getApplication())
 }

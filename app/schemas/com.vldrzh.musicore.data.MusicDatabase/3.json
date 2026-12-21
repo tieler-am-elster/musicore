@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "d767c59c0d74572cdead883c10c84d57",
+    "identityHash": "430984af695e663055269549d58dc39e",
     "entities": [
       {
         "tableName": "artists",
@@ -238,7 +238,7 @@
       },
       {
         "tableName": "playlists",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `metrolistId` TEXT NOT NULL, `youtubeId` TEXT, `locked` INTEGER NOT NULL DEFAULT 0)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `metrolistId` TEXT NOT NULL, `youtubeId` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -262,13 +262,6 @@
             "fieldPath": "youtubeId",
             "columnName": "youtubeId",
             "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "locked",
-            "columnName": "locked",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -543,34 +536,76 @@
         ]
       },
       {
-        "tableName": "blocked_tags",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kind` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`kind`, `name`))",
+        "tableName": "artist_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`artistId` INTEGER NOT NULL, `summary` TEXT NOT NULL, `dynamics` TEXT NOT NULL, `confidence` TEXT NOT NULL, `sources` TEXT NOT NULL, `model` TEXT NOT NULL, `researchedAt` INTEGER NOT NULL, PRIMARY KEY(`artistId`), FOREIGN KEY(`artistId`) REFERENCES `artists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "kind",
-            "columnName": "kind",
+            "fieldPath": "artistId",
+            "columnName": "artistId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "name",
-            "columnName": "name",
+            "fieldPath": "dynamics",
+            "columnName": "dynamics",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sources",
+            "columnName": "sources",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "researchedAt",
+            "columnName": "researchedAt",
+            "affinity": "INTEGER",
             "notNull": true
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "kind",
-            "name"
+            "artistId"
           ]
-        }
+        },
+        "foreignKeys": [
+          {
+            "table": "artists",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "artistId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd767c59c0d74572cdead883c10c84d57')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '430984af695e663055269549d58dc39e')"
     ]
   }
 }

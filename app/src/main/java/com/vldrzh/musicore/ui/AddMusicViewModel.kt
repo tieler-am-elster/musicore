@@ -113,7 +113,7 @@ class AddMusicViewModel(application: Application) : AndroidViewModel(application
                 val sorts = if (sortWithAi && fresh.isNotEmpty()) askModel(fresh.mapIndexed { i, s -> SongInfo(i.toLong(), s.title, s.artist, s.album, s.year) }) else emptyMap()
                 val ids = fresh.map { dao.add(it, emptyList(), emptyList(), liked = false) }
                 val added = ids.filterNotNull()
-                sortDao.save(ids.mapIndexedNotNull { i, id -> id?.let { sorts[i.toLong()]?.let { sort -> id to sort } } }.toMap())
+                sortDao.save(ids.mapIndexedNotNull { i, id -> id?.let { sorts[i.toLong()]?.let { sort -> id to sort } } }.toMap(), settings.model)
                 selection = emptyList()
                 bulk = BulkState.Idle
                 done(added.size, ids.indices.count { ids[it] != null && sorts.containsKey(it.toLong()) }, if (added.isEmpty()) null else ({

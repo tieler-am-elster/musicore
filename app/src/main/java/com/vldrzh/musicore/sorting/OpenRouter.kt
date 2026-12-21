@@ -9,8 +9,11 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** An answer and what it cost in US dollars. [text] is null when the model gave nothing usable. */
-data class Completion(val text: String?, val cost: Double)
+/**
+ * An answer and what it cost in US dollars. [text] is null when the model gave nothing usable.
+ * [sources] are the web pages a search-backed answer cites.
+ */
+data class Completion(val text: String?, val cost: Double, val sources: List<String> = emptyList())
 
 /** US dollars per token. */
 data class Price(val input: Double, val output: Double)
@@ -22,9 +25,21 @@ fun interface ChatModel {
     suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion
 }
 
-class OpenRouter(private val apiKey: String, private val model: String) : ChatModel {
+/** Like [ChatModel], but the model may search the web first, on review sites only when [reviewSitesOnly]. */
+fun interface ResearchModel {
+    suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int, reviewSitesOnly: Boolean): Completion
+}
 
-    override suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion {
+class OpenRouter(private val apiKey: String, private val model: String) : ChatModel, ResearchModel {
+
+    override suspend fun complete(system: String, user: String, schema: JSONObject, maxTokens: Int): Completion =
+        chat(system, user, schema, maxTokens, web = null)
+
+    override suspend fun research(system: String, user: String, schema: JSONObject, maxTokens: Int, reviewSitesOnly: Boolean): Completion =
+        chat(system, user, schema, maxTokens, web = reviewSitesOnly)
+
+    /** [web] is null for no search, else whether the search is limited to review sites. */
+    private suspend fun chat(system: String, user: String, schema: JSONObject, maxTokens: Int, web: Boolean?): Completion {
         val body = JSONObject()
             .put("model", model)
             .put(
@@ -39,8 +54,14 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
             .put(
                 "response_format",
                 JSONObject().put("type", "json_schema")
-                    .put("json_schema", JSONObject().put("name", "songs").put("strict", true).put("schema", schema)),
+                    .put("json_schema", JSONObject().put("name", "answer").put("strict", true).put("schema", schema)),
             )
+        if (web != null) {
+            // Up to 10 results cost the same fee as 5.
+            val search = JSONObject().put("id", "web").put("engine", "exa").put("max_results", 10)
+            if (web) search.put("include_domains", JSONArray(REVIEW_SITES))
+            body.put("plugins", JSONArray().put(search))
+        }
         val (status, text) = request("chat/completions", body)
         return parseCompletion(status, text)
     }
@@ -77,6 +98,13 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
     }
 
     companion object {
+        /** Where reviews and descriptions of the sound are found, rather than track lists and store pages. */
+        val REVIEW_SITES = listOf(
+            "metal-archives.com", "metalstorm.net", "rateyourmusic.com", "allmusic.com", "wikipedia.org",
+            "bandcamp.com", "discogs.com", "pitchfork.com", "angrymetalguy.com", "sputnikmusic.com",
+            "vgmdb.net", "invisibleoranges.com",
+        )
+
         fun parseCompletion(status: Int, text: String): Completion {
             if (status != 200) throw error(status, text)
             val json = try {
@@ -90,7 +118,12 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
             val cost = json.optJSONObject("usage")?.optDouble("cost", 0.0) ?: 0.0
             val message = choice?.optJSONObject("message")
             val usable = choice != null && !choice.has("error") && message != null && !message.isNull("content")
-            return Completion(if (usable) message!!.getString("content") else null, cost)
+            val sources = message?.optJSONArray("annotations")?.let { notes ->
+                (0 until notes.length()).mapNotNull { i ->
+                    notes.optJSONObject(i)?.optJSONObject("url_citation")?.optString("url")?.takeIf { it.isNotBlank() }
+                }
+            }.orEmpty()
+            return Completion(if (usable) message!!.getString("content") else null, cost, sources)
         }
 
         fun parsePrice(text: String, model: String): Price? {

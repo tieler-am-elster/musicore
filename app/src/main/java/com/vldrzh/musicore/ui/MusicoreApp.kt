@@ -54,6 +54,7 @@ import com.vldrzh.musicore.Player
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
 import com.vldrzh.musicore.StorageViewModel
+import com.vldrzh.musicore.StructureViewModel
 import kotlinx.coroutines.launch
 
 /** The height of [ShortNavigationBar] without the system's own bar. */
@@ -78,6 +79,7 @@ fun MusicoreApp(
     add: AddMusicViewModel,
     storage: StorageViewModel,
     settings: AppSettingsViewModel,
+    structure: StructureViewModel,
 ) {
     val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
     val snackbar = remember { SnackbarHostState() }
@@ -149,7 +151,7 @@ fun MusicoreApp(
                         }
                         Place.PLAYLIST, Place.ALBUM, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, descriptions, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
-                        Place.SORT -> SortScreen(library, sort, descriptions, actions)
+                        Place.SORT -> SortScreen(library, sort, descriptions, structure, actions)
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)

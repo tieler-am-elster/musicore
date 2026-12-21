@@ -6,6 +6,9 @@ import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vldrzh.musicore.data.Artist
+import com.vldrzh.musicore.data.ArtistProfile
+import com.vldrzh.musicore.data.Confidence
+import com.vldrzh.musicore.data.SongSort
 import com.vldrzh.musicore.data.MusicDatabase
 import com.vldrzh.musicore.data.Origin
 import com.vldrzh.musicore.data.Track
@@ -174,6 +177,58 @@ class SongSorterTest {
         val stored = context.getSharedPreferences("sorting-test", Context.MODE_PRIVATE).all.values
         assertTrue(stored.none { it.toString().contains("test-value") })
         context.deleteSharedPreferences("sorting-test")
+    }
+
+    private fun guess(vararg genres: String) =
+        SongSort(genres.toList(), listOf("calm"), 3, 3, 3, 3, 3, "Guess.", certain = false)
+
+    @Test
+    fun rescoringReplacesOnlyTheModelsOwnGuessesAndNeverTwice() = runBlocking {
+        val (unsure, sure, mine) = addSongs(3)
+        val artist = db.musicDao().tracks().first().first().artistId
+        db.sortDao().save(mapOf(unsure to guess("old genre"), sure to guess("kept genre").copy(certain = true)), "first/model")
+        val own = TrackProfile(mine, 5, 5, 5, 5, 5, "Mine.", certain = false, origin = Origin.USER)
+        db.sortDao().insert(own)
+        db.researchDao().save(
+            ArtistProfile(artist, "Slow and heavy.", "Builds for minutes.", Confidence.HIGH, Confidence.MEDIUM, "", "m", 1, 2),
+        )
+        val prompts = mutableListOf<String>()
+        val model = ChatModel { _, user, _, _ -> prompts += user; Completion(fullAnswer(user), 0.0) }
+
+        SongSorter(db.sortDao(), model, free, cap = 1.0, modelName = "second/model", rescore = true).run()
+        SongSorter(db.sortDao(), model, free, cap = 1.0, modelName = "second/model", rescore = true).run()
+
+        assertEquals(1, prompts.size)
+        assertTrue(prompts.single().contains("Research notes:"))
+        assertTrue(prompts.single().contains("Artist Band: Slow and heavy. How it moves (medium confidence): Builds for minutes."))
+        assertEquals(1, prompts.single().lines().count { it.startsWith("{") })
+
+        val rescored = db.sortDao().profile(unsure)!!
+        assertEquals(2, rescored.pass)
+        assertEquals("second/model", rescored.model)
+        assertEquals(listOf("genre" to "post-rock", "mood" to "hypnotic"), db.sortDao().tags(unsure).map { it.kind to it.name })
+
+        assertEquals(1, db.sortDao().profile(sure)!!.pass)
+        assertEquals(listOf("kept genre"), db.sortDao().tags(sure).filter { it.kind == "genre" }.map { it.name })
+        assertEquals(own, db.sortDao().profile(mine))
+    }
+
+    @Test
+    fun aSongStillUnsureAfterRescoringIsNotAskedAgain() = runBlocking {
+        val (id) = addSongs(1)
+        db.sortDao().save(mapOf(id to guess("old genre")), "first/model")
+        var calls = 0
+        val model = ChatModel { _, user, _, _ ->
+            calls++
+            Completion(fullAnswer(user).replace("\"certain\":true", "\"certain\":false"), 0.0)
+        }
+
+        SongSorter(db.sortDao(), model, free, cap = 1.0, rescore = true).run()
+        assertEquals(false, db.sortDao().profile(id)!!.certain)
+        assertEquals(0, db.sortDao().unsureCount().first())
+        SongSorter(db.sortDao(), model, free, cap = 1.0, rescore = true).run()
+
+        assertEquals(1, calls)
     }
 
     @Test

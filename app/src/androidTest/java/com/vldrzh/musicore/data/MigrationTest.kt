@@ -35,6 +35,7 @@ class MigrationTest {
         db.execSQL("CREATE UNIQUE INDEX index_playlists_metrolistId ON playlists (metrolistId)")
         db.execSQL("CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL$extraTag)")
         db.execSQL("CREATE UNIQUE INDEX index_tags_kind_name ON tags (kind, name)")
+        db.execSQL("CREATE TABLE track_profiles (trackId INTEGER NOT NULL, energy INTEGER NOT NULL, tempo INTEGER NOT NULL, complexity INTEGER NOT NULL, variation INTEGER NOT NULL, density INTEGER NOT NULL, description TEXT NOT NULL, certain INTEGER NOT NULL, origin TEXT NOT NULL, PRIMARY KEY(trackId), FOREIGN KEY(trackId) REFERENCES tracks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
         if (withBlockedTags) db.execSQL("CREATE TABLE blocked_tags (kind TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(kind, name))")
         db.execSQL("INSERT INTO artists (id, name, channelId) VALUES (1, 'Artist', 'c1')")
         db.execSQL("INSERT INTO playlists (id, name, metrolistId) VALUES (1, 'List', 'm1')")
@@ -57,7 +58,7 @@ class MigrationTest {
             context.getDatabasePath(name).path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
         )
         try {
-            assertEquals(4, raw.version)
+            assertEquals(7, raw.version)
             for ((table, expected) in listOf("artists" to "Artist", "playlists" to "List", "tags" to "Jazz")) {
                 raw.rawQuery("SELECT name FROM $table WHERE id = 1", null).use {
                     it.moveToFirst()
