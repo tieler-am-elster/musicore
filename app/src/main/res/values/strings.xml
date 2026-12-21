@@ -162,8 +162,15 @@
     <!-- Add music -->
     <string name="add_music">Add music</string>
     <string name="add_song">Add song</string>
-    <string name="youtube_search_hint">Song, artist or link</string>
+    <string name="youtube_search_hint">Search or paste a song link</string>
     <string name="add_intro">Search YouTube Music, or paste a link to a song. Your search is sent to YouTube.</string>
+    <string name="kind_songs">Songs</string>
+    <string name="kind_albums">Albums</string>
+    <string name="kind_artists">Artists</string>
+    <string name="youtube_no_albums">YouTube Music has no album like that.</string>
+    <string name="youtube_no_artists">YouTube Music has no artist like that.</string>
+    <string name="artist_note">Adding an artist adds all their albums, singles and EPs on YouTube Music.</string>
+    <string name="artist_no_albums">YouTube Music shows no albums for this artist.</string>
     <string name="type_in">Type the details yourself</string>
     <string name="try_again">Try again</string>
     <string name="youtube_failed">Musicore couldn\'t get an answer from YouTube Music. Check your connection.</string>

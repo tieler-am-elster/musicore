@@ -34,6 +34,9 @@ data class FoundAlbum(
     val songs: List<FoundSong>,
 )
 
+/** An artist in search results, before the artist's page is read. [channelId] is the browse ID of the page. */
+data class ArtistHit(val channelId: String, val name: String, val details: List<String>)
+
 /** An album in search results, before its page is read. */
 data class AlbumHit(val browseId: String, val title: String, val details: List<String>)
 
@@ -50,6 +53,8 @@ object YouTubeMusic {
 
     private const val ALBUMS_ONLY = "EgWKAQIYAWoKEAkQBRAKEAMQBA%3D%3D"
     private const val ARTISTS_ONLY = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D"
+
+    private val ALBUM_SHELVES = setOf("albums", "singles & eps", "singles and eps", "singles")
 
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     private val LINK_ID = Regex("""(?:youtube\.com/(?:watch\?(?:\S*&)?v=|shorts/|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])""")
@@ -71,6 +76,32 @@ object YouTubeMusic {
         }
         val query = listOfNotNull(wanted.artist, wanted.title).joinToString(" ")
         return Pictures.pick(wanted, parsePictures(request("search", JSONObject().put("query", query).put("params", filter))))
+    }
+
+    suspend fun searchAlbums(query: String): List<AlbumHit> =
+        parseAlbumSearch(request("search", JSONObject().put("query", query).put("params", ALBUMS_ONLY)))
+
+    suspend fun searchArtists(query: String): List<ArtistHit> =
+        parseArtistSearch(request("search", JSONObject().put("query", query).put("params", ARTISTS_ONLY)))
+
+    /**
+     * The albums, singles and EPs on an artist's page. The page shows only the first few of each, so when a shelf has a
+     * button for more, that page is read too.
+     */
+    suspend fun artistAlbums(channelId: String): List<AlbumHit> {
+        val page = request("browse", JSONObject().put("browseId", channelId))
+        val hits = mutableListOf<AlbumHit>()
+        for (shelf in artistShelves(page)) {
+            val more = shelf.more
+            if (more == null) {
+                hits += shelf.albums
+                continue
+            }
+            val body = JSONObject().put("browseId", more.first)
+            more.second?.let { body.put("params", it) }
+            hits += parseAlbumGrid(request("browse", body)).ifEmpty { shelf.albums }
+        }
+        return hits.distinctBy { it.browseId }
     }
 
     /** The album that best fits the title and artist, with all its songs; null when YouTube Music has none. */
@@ -119,6 +150,36 @@ object YouTubeMusic {
         if (id == null || !id.startsWith("MPRE") || title.isEmpty()) return@mapNotNull null
         AlbumHit(id, title, item.column(1).map { it.text.trim() })
     }.distinctBy { it.browseId }
+
+    fun parseArtistSearch(text: String): List<ArtistHit> = all(text, ROW).mapNotNull { item ->
+        val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
+        val name = item.column(0).joinToString("") { it.text }.trim()
+        if (id == null || !id.startsWith("UC") || name.isEmpty()) return@mapNotNull null
+        ArtistHit(id, name, item.column(1).map { it.text.trim() }.filter { it.isNotEmpty() && it != "•" })
+    }.distinctBy { it.channelId }
+
+    /** An album shelf of an artist page: what it shows, and where the full list is (browse ID and parameters). */
+    class ArtistShelf(val albums: List<AlbumHit>, val more: Pair<String, String?>?)
+
+    fun artistShelves(text: String): List<ArtistShelf> = all(text, "musicCarouselShelfRenderer").mapNotNull { shelf ->
+        val header = shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer") ?: return@mapNotNull null
+        val title = header.optJSONObject("title").runs().joinToString("") { it.text }.trim().lowercase()
+        if (title !in ALBUM_SHELVES) return@mapNotNull null
+        val endpoint = header.optJSONObject("moreContentButton")?.optJSONObject("buttonRenderer")
+            ?.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
+        val more = endpoint?.optString("browseId")?.takeIf { it.isNotEmpty() }?.let { it to endpoint.optString("params").ifEmpty { null } }
+        ArtistShelf(parseAlbumGrid(shelf), more)
+    }
+
+    /** Every album tile in [root], in the shelf of an artist page or in the grid behind its "more" button. */
+    private fun parseAlbumGrid(root: Any): List<AlbumHit> = all(root, "musicTwoRowItemRenderer").mapNotNull { item ->
+        val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
+        val title = item.optJSONObject("title").runs().joinToString("") { it.text }.trim()
+        if (id == null || !id.startsWith("MPRE") || title.isEmpty()) return@mapNotNull null
+        AlbumHit(id, title, item.optJSONObject("subtitle").runs().map { it.text.trim() })
+    }.distinctBy { it.browseId }
+
+    private fun parseAlbumGrid(text: String): List<AlbumHit> = parseAlbumGrid(parse(text))
 
     /** The hit with this title, preferring one by the artist; failing that, the first hit. */
     fun pickAlbum(hits: List<AlbumHit>, title: String, artist: String?): AlbumHit? {
@@ -216,7 +277,15 @@ object YouTubeMusic {
     }
 
     /** Every [name] object, wherever it is: the layout around them changes more often than they do. */
-    private fun all(text: String, name: String): List<JSONObject> {
+    private fun all(text: String, name: String): List<JSONObject> = all(parse(text), name)
+
+    private fun parse(text: String): JSONObject = try {
+        JSONObject(text)
+    } catch (e: JSONException) {
+        throw IOException("YouTube Music sent an answer Musicore can't read", e)
+    }
+
+    private fun all(root: Any, name: String): List<JSONObject> {
         val found = mutableListOf<JSONObject>()
         fun walk(value: Any?) {
             when (value) {
@@ -227,11 +296,7 @@ object YouTubeMusic {
                 is JSONArray -> for (i in 0 until value.length()) walk(value.opt(i))
             }
         }
-        try {
-            walk(JSONObject(text))
-        } catch (e: JSONException) {
-            throw IOException("YouTube Music sent an answer Musicore can't read", e)
-        }
+        walk(root)
         return found
     }
 }
