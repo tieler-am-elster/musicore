@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -115,17 +113,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
     Box(Modifier.fillMaxSize()) {
         Column {
             TopBar("", onBack = actions.navigator::back) {
-                if (link != null) {
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconAction(Icons.More, stringResource(R.string.more_options), { menu = true })
-                        DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp)) {
-                            for (player in listOf(library.player, library.player.other)) {
-                                DropdownMenuItem({ Text(stringResource(R.string.open_in, player.label)) }, { menu = false; actions.play(link, player) })
-                            }
-                        }
-                    }
-                }
+                if (link != null) IconAction(Icons.Open, stringResource(R.string.open_in, library.player.label), { actions.play(link, null) })
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {

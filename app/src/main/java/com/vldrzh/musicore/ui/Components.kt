@@ -2,7 +2,6 @@
 
 package com.vldrzh.musicore.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,14 +24,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +43,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -284,34 +279,6 @@ fun Badge(
         ) {
             if (icon != null) Icon(icon, null, Modifier.size(14.dp))
             Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-class MenuChoice(val label: String, val onClick: () -> Unit)
-
-/** Main action on the left, other choices behind the arrow. */
-@Composable
-fun SplitAction(label: String, icon: ImageVector, onClick: () -> Unit, choices: List<MenuChoice>, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        SplitButtonDefaults.TonalLeadingButton(onClick = onClick, modifier = Modifier.weight(1f).height(40.dp)) {
-            Icon(icon, null, Modifier.size(18.dp))
-            Text(label, Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Box {
-            SplitButtonDefaults.TonalTrailingButton(checked = open, onCheckedChange = { open = it }, modifier = Modifier.height(40.dp)) {
-                val turn by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
-                Icon(Icons.ChevronDown, stringResource(R.string.other_players), Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
-            }
-            DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp)) {
-                for (choice in choices) {
-                    DropdownMenuItem(
-                        text = { Text(choice.label, style = MaterialTheme.typography.labelLarge) },
-                        onClick = { open = false; choice.onClick() },
-                    )
-                }
-            }
         }
     }
 }
