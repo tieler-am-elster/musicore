@@ -99,7 +99,10 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
     )
     val busy = chat != null && assistant.step(chat) != null
 
-    Column(Modifier.imePadding()) {
+    Box(Modifier.fillMaxSize()) {
+    // Behind the whole screen, tabs excepted, while the chat is empty.
+    if (chat == null) WelcomeBackground(noise)
+    Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(
             stringResource(R.string.assistant),
             onBack = { actions.navigator.open(Route(Place.CHATS)) },
@@ -110,7 +113,7 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
         Box(Modifier.weight(1f)) {
-            key(chat?.id) { if (chat == null) NewChat(noise) else Conversation(chat, assistant, cards, actions) }
+            key(chat?.id) { if (chat == null) NewChat() else Conversation(chat, assistant, cards, actions) }
         }
         val chips = rememberLazyListState()
         val position = assistant.chats.indexOfFirst { it.id == chat?.id }
@@ -138,13 +141,13 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
             },
         )
     }
+    }
 }
 
 /** A chat without messages: a greeting over the moving background. */
 @Composable
-private fun NewChat(noise: NoiseMode) {
+private fun NewChat() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        WelcomeBackground(noise)
         Text(stringResource(R.string.welcome), style = MaterialTheme.typography.displaySmall)
     }
 }

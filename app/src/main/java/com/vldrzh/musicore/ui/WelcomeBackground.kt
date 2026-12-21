@@ -3,6 +3,7 @@ package com.vldrzh.musicore.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,10 +55,10 @@ fun WelcomeBackground(mode: NoiseMode, modifier: Modifier = Modifier) {
         while (true) now = (withFrameNanosCompat() - start) / 1_000_000
     }
     val lively = mode == NoiseMode.LIVELY
-    val cloudAlpha = if (lively) .42f else .24f
-    val grainAlpha = if (lively) .13f else .07f
-    val speed = if (lively) 1f else .55f
-    Canvas(modifier.fillMaxSize()) {
+    val cloudAlpha = if (lively) .2f else .1f
+    val grainAlpha = if (lively) .06f else .03f
+    val speed = if (lively) .8f else .4f
+    Canvas(modifier.fillMaxSize().clipToBounds()) {
         val t = now / 1000f * speed
         val reach = max(size.width, size.height) * .75f
         colours.forEachIndexed { i, colour ->
@@ -68,14 +69,21 @@ fun WelcomeBackground(mode: NoiseMode, modifier: Modifier = Modifier) {
             )
             drawRect(
                 Brush.radialGradient(
-                    listOf(colour.copy(alpha = cloudAlpha), Color.Transparent),
+                    // Eases out in steps so there is no visible rim.
+                    listOf(
+                        colour.copy(alpha = cloudAlpha),
+                        colour.copy(alpha = cloudAlpha * .6f),
+                        colour.copy(alpha = cloudAlpha * .25f),
+                        colour.copy(alpha = cloudAlpha * .06f),
+                        Color.Transparent,
+                    ),
                     centre,
                     reach * (.8f + .2f * sin(t * .13f + phase)),
                 ),
             )
         }
-        // A new grain pattern about ten times a second.
-        val step = now / 100
+        // A new grain pattern about six times a second.
+        val step = now / 160
         val random = Random(step)
         translate(-random.nextInt(TILE).toFloat(), -random.nextInt(TILE).toFloat()) {
             drawRect(grain, Offset.Zero, size.copy(size.width + TILE, size.height + TILE), alpha = grainAlpha)
