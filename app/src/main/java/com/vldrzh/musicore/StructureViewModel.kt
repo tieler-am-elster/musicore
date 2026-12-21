@@ -41,6 +41,10 @@ class StructureViewModel(application: Application) : AndroidViewModel(applicatio
     var cost: Double? by mutableStateOf(null)
         private set
 
+    /** What the owner asked for that the proposal lacks. */
+    var missing: List<String> by mutableStateOf(emptyList())
+        private set
+
     val model get() = settings.model
 
     /** Checks the key and works out the cost. Nothing is sent to the model yet. */
@@ -79,6 +83,7 @@ class StructureViewModel(application: Application) : AndroidViewModel(applicatio
                 val result = StructureProposer(dao, OpenRouter(key, settings.model)).propose()
                 proposal = result.proposal
                 cost = result.cost
+                missing = result.missing
             } catch (e: IOException) {
                 problem = (e as? ModelException)?.message ?: app.getString(R.string.no_connection)
             } finally {
@@ -116,7 +121,7 @@ class StructureViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun worstCost(price: Price): Double =
-        StructureProposer.MAX_ROUNDS * (INPUT_TOKENS * price.input + OUTPUT_TOKENS * price.output)
+        StructureProposer.DEFAULT_CANDIDATES * StructureProposer.MAX_ROUNDS * (INPUT_TOKENS * price.input + OUTPUT_TOKENS * price.output)
 
     private companion object {
         const val INPUT_TOKENS = 6_000

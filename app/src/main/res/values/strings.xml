@@ -43,9 +43,10 @@
     <string name="propose_structure">Propose a structure</string>
     <string name="undo_structure">Undo the last structure (%1$s)</string>
     <string name="structure_offer_title">Propose a structure?</string>
-    <string name="structure_offer_text">%1$s will get summary numbers about your library and a sample of 30 artist and album names, and design collections and categories from them. It costs at most %2$s. Nothing is saved until you accept.</string>
+    <string name="structure_offer_text">%1$s will get summary numbers about your library and a sample of 30 artist and album names, and design collections and categories from them. The model is asked three times and the best answer kept, which costs at most %2$s. Nothing is saved until you accept.</string>
     <string name="structure_preview">Proposal: %1$d collections, %2$d artists and albums sorted, %3$d in the Inbox. It cost %4$s.</string>
     <string name="uncovered_songs">%1$d songs belong to no artist or album above, because their artist was split into albums.</string>
+    <string name="missing_need">Nothing found for: %1$s.</string>
     <string name="accept">Accept</string>
     <string name="discard">Discard</string>
     <string name="rename">Rename</string>

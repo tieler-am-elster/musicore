@@ -8,21 +8,23 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** A proposal and what asking the model for it cost, in US dollars. */
-data class Proposed(val proposal: Proposal, val cost: Double)
+/** A proposal, what asking the model for it cost in US dollars, and what the owner asked for that it lacks. */
+data class Proposed(val proposal: Proposal, val cost: Double, val missing: List<String> = emptyList())
 
 /**
  * Asks the model to design collections and categories from summary numbers, each category with a rule, then
  * fills the categories itself by applying the rules to every artist and album. If the result leaves much in the
  * Inbox, or has empty, tiny, huge or repeated categories, the model gets one more try with the numbers.
  * Categories that are still tiny or repeated after that are left out, one at a time, so that their items can
- * go to the next category that takes them, or the Inbox.
+ * go to the next category that takes them, or the Inbox. The whole thing is done [candidates] times and the
+ * proposal that [ProposalJudge] scores best is kept.
  */
 class StructureProposer(
     private val dao: StructureDao,
     private val model: ChatModel,
     private val retryDelayMs: Long = 10_000,
     private val minCategoryItems: Int = DEFAULT_MIN_CATEGORY_ITEMS,
+    private val candidates: Int = DEFAULT_CANDIDATES,
 ) {
     private class ParsedCategory(val name: String, val description: String, val rule: Rule)
 
@@ -50,6 +52,30 @@ class StructureProposer(
         val data = StructureBuilder(dao).load()
         if (data.targets.isEmpty()) throw ModelException("Sort some songs first: there is nothing to build a structure from.", retry = false)
         val stats = data.statsText()
+        val judge = ProposalJudge(data, minCategoryItems)
+        var cost = 0.0
+        var best: Proposal? = null
+        var bestScore = Double.NEGATIVE_INFINITY
+        // The model's answers vary from one try to the next, so ask several times and keep the best.
+        repeat(candidates) {
+            val candidate = candidate(data, stats)
+            cost += candidate.cost
+            val proposal = candidate.proposal ?: return@repeat
+            val score = judge.score(proposal)
+            if (score > bestScore) {
+                best = proposal
+                bestScore = score
+            }
+        }
+        val result = best ?: throw ModelException("The model's answer wasn't a usable structure. Try again or try another model.", retry = false)
+        val missing = ProposalJudge.Need.values().toSet() - judge.needsMet(result)
+        return Proposed(result, cost, missing.map { it.description })
+    }
+
+    private class Candidate(val proposal: Proposal?, val cost: Double)
+
+    /** One try: up to two rounds with the model, then the tidying up. Null when no answer was usable. */
+    private suspend fun candidate(data: LibraryData, stats: String): Candidate {
         var cost = 0.0
         var best: Evaluation? = null
         var feedback: String? = null
@@ -57,20 +83,13 @@ class StructureProposer(
             val user = if (feedback == null) stats else "$stats\nYour previous proposal and what happened when it was applied:\n$feedback\nFix the problems: change the rules so that no category is empty, tiny, huge or a copy of another, and few items are left over. Keep a score range in every category: widen or narrow the ranges rather than replacing them with genres or moods. Return the whole structure again."
             val answer = retrying(retryDelayMs) { model.complete(SYSTEM, user, SCHEMA, MAX_OUTPUT) }
             cost += answer.cost
-            val parsed = answer.text?.let { parse(it, data) }
-            if (parsed == null) {
-                if (round == MAX_ROUNDS && best == null) {
-                    throw ModelException("The model's answer wasn't a usable structure. Try again or try another model.", retry = false)
-                }
-                continue
-            }
+            val parsed = answer.text?.let { parse(it, data) } ?: continue
             val evaluation = evaluate(parsed, data, emptyList())
             if (best == null || evaluation.inboxShare <= best.inboxShare) best = evaluation
             if (evaluation.good) break
             feedback = evaluation.report
         }
-        val result = best ?: throw ModelException("The model's answer wasn't a usable structure.", retry = false)
-        return Proposed(tidy(result, data).proposal, cost)
+        return Candidate(best?.let { tidy(it, data).proposal }, cost)
     }
 
     /**
@@ -228,6 +247,9 @@ class StructureProposer(
 
     companion object {
         const val MAX_ROUNDS = 2
+
+        /** How many proposals are asked for, of which the best is kept. */
+        const val DEFAULT_CANDIDATES = 3
         private const val DUPLICATE_OVERLAP = 0.8
         const val DEFAULT_MIN_CATEGORY_ITEMS = 4
         private const val MAX_PRUNES = 10

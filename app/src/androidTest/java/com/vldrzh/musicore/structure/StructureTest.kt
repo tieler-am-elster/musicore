@@ -78,8 +78,8 @@ class StructureTest {
 
     private fun answer(vararg collections: String) = """{"collections":[${collections.joinToString(",")}]}"""
 
-    private fun proposer(model: ChatModel, minCategoryItems: Int = 1) =
-        StructureProposer(db.structureDao(), model, retryDelayMs = 1, minCategoryItems = minCategoryItems)
+    private fun proposer(model: ChatModel, minCategoryItems: Int = 1, candidates: Int = 1) =
+        StructureProposer(db.structureDao(), model, retryDelayMs = 1, minCategoryItems = minCategoryItems, candidates = candidates)
 
     @Test
     fun splitsAnArtistIntoAlbumsOnlyWhenTheAlbumsDiffer() = runBlocking {
@@ -260,6 +260,74 @@ class StructureTest {
         assertEquals(listOf("Work", "Rest"), proposed.proposal.collections.map { it.name })
         assertEquals(listOf("Loud"), proposed.proposal.collections[1].categories.map { it.name })
         assertTrue(proposed.proposal.notes.single().contains("Rest / Even"))
+    }
+
+    /** Six artists each of flat dense, loud varied and middling music. */
+    private fun threeKindsOfMusic() {
+        repeat(6) { artist("Flat $it", energy = 2, variation = 1, density = 5) }
+        repeat(6) { artist("Loud $it", energy = 5, variation = 4, density = 3) }
+        repeat(6) { artist("Mid $it", energy = 3, variation = 3, density = 3) }
+    }
+
+    private val good = answer(
+        collection("Work", category("Steady", scales(Triple("variation", 1.0, 2.0), Triple("density", 4.0, 5.0)))),
+        collection(
+            "Run",
+            category("Fast", scales(Triple("energy", 4.0, 5.0))),
+            category("Middle", scales(Triple("energy", 2.5, 3.5))),
+        ),
+    )
+
+    private val lacking = answer(collection("Work", category("Steady", scales(Triple("variation", 1.0, 2.0), Triple("density", 4.0, 5.0)))))
+
+    @Test
+    fun keepsTheBestOfSeveralProposals() = runBlocking {
+        threeKindsOfMusic()
+        // The first try is poor in both rounds, the later ones are good.
+        val (model, calls) = model(lacking, lacking, good)
+
+        val proposed = proposer(model, candidates = 3).propose()
+
+        assertEquals(4, calls())
+        assertEquals(0.04, proposed.cost, 1e-9)
+        assertEquals(listOf("Steady", "Fast", "Middle"), proposed.proposal.collections.flatMap { c -> c.categories.map { it.name } })
+        assertEquals(0, proposed.proposal.inbox.size)
+        // The library has no quiet music, so that is the only thing asked for that is missing.
+        assertEquals(listOf("a quiet, sparse ambient category"), proposed.missing)
+    }
+
+    @Test
+    fun anUnusableTryDoesNotSpoilTheOthers() = runBlocking {
+        threeKindsOfMusic()
+        val (model, _) = model("nonsense", "nonsense", good)
+
+        val proposed = proposer(model, candidates = 3).propose()
+
+        assertEquals(listOf("Work", "Run"), proposed.proposal.collections.map { it.name })
+    }
+
+    @Test
+    fun recognisesTheThreeThingsTheOwnerAskedFor() = runBlocking {
+        threeKindsOfMusic()
+        repeat(6) { artist("Amb $it", energy = 1, variation = 1, density = 1, mood = "calm", genre = "ambient") }
+        val everything = answer(
+            collection(
+                "Work",
+                category("Steady", scales(Triple("variation", 1.0, 2.0), Triple("density", 4.0, 5.0))),
+                category("Quiet", scales(Triple("energy", 1.0, 1.5)), genres = """["ambient"]"""),
+            ),
+            collection(
+                "Run",
+                category("Fast", scales(Triple("energy", 4.0, 5.0))),
+                category("Middle", scales(Triple("energy", 2.5, 3.5))),
+            ),
+        )
+        val (model, calls) = model(everything)
+
+        val proposed = proposer(model, candidates = 2).propose()
+
+        assertEquals(emptyList<String>(), proposed.missing)
+        assertEquals(2, calls())
     }
 
     @Test

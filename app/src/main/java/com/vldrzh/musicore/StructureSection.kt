@@ -86,6 +86,7 @@ private fun Preview(model: StructureViewModel, proposal: Proposal) {
         style = MaterialTheme.typography.titleSmall,
     )
     proposal.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+    model.missing.forEach { Text(stringResource(R.string.missing_need, it), style = MaterialTheme.typography.bodySmall) }
     if (proposal.uncoveredSongs > 0) {
         Text(stringResource(R.string.uncovered_songs, proposal.uncoveredSongs), style = MaterialTheme.typography.bodySmall)
     }
