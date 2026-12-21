@@ -90,7 +90,6 @@ fun MusicoreApp(
     val notBuilt = stringResource(R.string.not_built)
 
     // The link waiting for the user to pick a player, when Settings say to ask every time.
-    var choosing by remember { mutableStateOf<Uri?>(null) }
 
     fun notify(message: String, undo: (() -> Unit)?) {
         snackbar.currentSnackbarData?.dismiss()
@@ -110,7 +109,7 @@ fun MusicoreApp(
     val actions = AppActions(
         navigator = navigator,
         // A player chosen on the spot, such as from a card's arrow menu, is never asked about again.
-        play = { link, player -> if (player == null && settings.askEveryTime.value) choosing = link else openIn(link, player ?: library.player) },
+        play = { link, player -> openIn(link, player ?: library.player) },
         notify = ::notify,
         notBuiltYet = { notify(notBuilt, null) },
     )
@@ -161,22 +160,6 @@ fun MusicoreApp(
                 }
             }
         }
-    }
-
-    choosing?.let { link ->
-        AlertDialog(
-            onDismissRequest = { choosing = null },
-            title = { Text(stringResource(R.string.open_with)) },
-            text = {
-                Column {
-                    for (player in listOf(library.player, library.player.other)) {
-                        TextButton({ choosing = null; openIn(link, player) }, Modifier.fillMaxWidth()) { Text(player.label) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton({ choosing = null }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 

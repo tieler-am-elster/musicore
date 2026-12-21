@@ -48,7 +48,6 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
     val showSearched = Toggle(prefs, "show_searched", true)
 
     // Playback
-    val askEveryTime = Toggle(prefs, "ask_every_time", false)
     val searchFallback = Toggle(prefs, "search_fallback", true)
 
     // Privacy

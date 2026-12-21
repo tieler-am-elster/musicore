@@ -13,7 +13,6 @@
     <string name="no_player">No app on this phone can open that link.</string>
     <string name="player_missing">%1$s isn\'t installed on this phone.</string>
     <string name="more_options">More options</string>
-    <string name="open_with">Open with</string>
     <string name="open_in">Open in %1$s</string>
     <string name="open_label">Open %1$s in a player</string>
     <string name="search">Search</string>
@@ -407,8 +406,6 @@
     <string name="metrolist_player_note">Opens the album or search straight in the app</string>
     <string name="yt_player_note">Opens the album or search in YouTube Music</string>
     <string name="when_opening">When opening</string>
-    <string name="ask_every_time">Ask every time</string>
-    <string name="ask_every_time_note">Choose a player on each tap</string>
     <string name="search_fallback">Open in another app if needed</string>
     <string name="search_fallback_note">If the player isn\'t installed, open the link in any app that can. Off shows a message instead.</string>
 
