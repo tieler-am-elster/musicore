@@ -445,5 +445,31 @@
     <string name="backup">Back up and restore</string>
     <string name="backup_detail">One file with your library and saved songs</string>
 
+    <string name="research_trial">Research top 20 artists and albums (trial)</string>
+    <string name="researched_size">Researched: %1$d artists, %2$d albums</string>
+    <string name="research_progress">%1$d of %2$d researched, spent %3$s</string>
+    <string name="research_ended">Last research run: %1$d researched for %2$s</string>
+    <string name="research_capped">Stopped at your spending cap: %1$d researched for %2$s</string>
+    <string name="research_offer_title">Research %1$d artists and albums?</string>
+    <string name="research_offer_text">%1$s will search the web, review sites first, for each artist and album, using its name and up to three of its song titles. Estimated cost: %2$s. The run stops at %3$s.</string>
+    <string name="nothing_to_research">Nothing to research: no artist or album has songs the model was unsure about.</string>
+    <string name="confidence">Style: %1$s, dynamics: %2$s</string>
+    <string name="rescore_songs">Re-score %1$d unsure songs</string>
+    <string name="rescore_offer_title">Re-score %1$d unsure songs?</string>
+    <string name="rescore_offer_text">%1$s will get these songs\' titles, artists, albums and years, plus what the web research found about their artists and albums. Estimated cost: %2$s. The run stops at %3$s. Scores you edited yourself are never changed.</string>
+    <string name="nothing_to_rescore">Nothing to re-score: no song is left that the model was unsure about.</string>
+    <string name="structure_title">Structure</string>
+    <string name="collection_summary">%1$s: %2$d categories, %3$d artists and albums</string>
+    <string name="propose_structure">Propose a structure</string>
+    <string name="undo_structure">Undo the last structure (%1$s)</string>
+    <string name="structure_offer_title">Propose a structure?</string>
+    <string name="structure_offer_text">%1$s will get summary numbers about your library and a sample of 30 artist and album names, and design collections and categories from them. The model is asked three times and the best answer kept, which costs at most %2$s. Nothing is saved until you accept.</string>
+    <string name="structure_preview">Proposal: %1$d collections, %2$d artists and albums sorted, %3$d in the Inbox. It cost %4$s.</string>
+    <string name="uncovered_songs">%1$d songs belong to no artist or album above, because their artist was split into albums.</string>
+    <string name="missing_need">Nothing found for: %1$s.</string>
+    <string name="accept">Accept</string>
+    <string name="save_name">Save</string>
+    <string name="move">Move</string>
+    <string name="and_more">and %1$d more</string>
     <color name="ic_launcher_background">#4A3F8C</color>
 </resources>

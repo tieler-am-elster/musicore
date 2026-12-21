@@ -14,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,16 +29,24 @@ import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.SortRun
 import com.vldrzh.musicore.SortViewModel
+import com.vldrzh.musicore.StructureSection
+import com.vldrzh.musicore.StructureViewModel
 import com.vldrzh.musicore.data.SortedSong
 import java.util.Locale
 
 /** Starts a sorting run and follows it. The run itself goes on in the background. */
 @Composable
-fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: DescriptionViewModel, actions: AppActions) {
+fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: DescriptionViewModel, structure: StructureViewModel, actions: AppActions) {
     val total by library.trackCount.collectAsState(initial = 0)
     val sorted by sort.sortedCount.collectAsState(initial = 0)
+    val unsure by sort.unsureCount.collectAsState(initial = 0)
     val examples by sort.examples.collectAsState(initial = emptyList())
+    val researchedCount by sort.researchedCount.collectAsState(initial = 0)
+    val researchedAlbumCount by sort.researchedAlbumCount.collectAsState(initial = 0)
+    val researchRun by remember(sort) { sort.researchRun }.collectAsState(initial = null)
+    val researching = researchRun?.active == true
     val run by remember(sort) { sort.run }.collectAsState(initial = null)
     val current = run
     val active = current?.active == true
@@ -78,7 +87,9 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: Des
                 current.error?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
             sort.problem?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
-            DescriptionsSection(descriptions, sorting = active, hasSongs = total > 0)
+            RefineSection(sort, unsure, researchedCount, researchedAlbumCount, researchRun, enabled = !active && !researching && sort.hasKey)
+            DescriptionsSection(descriptions, sorting = active || researching, hasSongs = total > 0)
+            if (total > 0) StructureSection(structure)
             if (examples.isNotEmpty()) {
                 Text(stringResource(R.string.sorted_latest), style = MaterialTheme.typography.titleSmall, color = scheme.primary)
                 examples.forEach { SortedRow(it) }
@@ -88,7 +99,7 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: Des
             when {
                 active -> BigButton(stringResource(R.string.stop), onClick = sort::stop)
                 !sort.hasKey -> BigButton(stringResource(R.string.add_key)) { actions.navigator.open(settingsRoute(SettingsPage.AI)) }
-                else -> BigButton(stringResource(R.string.sort_songs), enabled = !sort.checking && sorted < total, onClick = sort::prepare)
+                else -> BigButton(stringResource(R.string.sort_songs), enabled = !sort.checking && !researching && sorted < total, onClick = sort::prepare)
             }
         }
     }
@@ -96,11 +107,32 @@ fun SortScreen(library: LibraryViewModel, sort: SortViewModel, descriptions: Des
     sort.offer?.let { offer ->
         AlertDialog(
             onDismissRequest = sort::decline,
-            title = { Text(stringResource(R.string.offer_title, offer.songs)) },
-            text = { Text(stringResource(R.string.offer_text, offer.model, money(offer.estimate), money(offer.cap))) },
+            title = { Text(stringResource(if (offer.research) R.string.research_offer_title else if (offer.rescore) R.string.rescore_offer_title else R.string.offer_title, offer.items)) },
+            text = { Text(stringResource(if (offer.research) R.string.research_offer_text else if (offer.rescore) R.string.rescore_offer_text else R.string.offer_text, offer.model, money(offer.estimate), money(offer.cap))) },
             confirmButton = { TextButton(onClick = sort::accept) { Text(stringResource(R.string.start)) } },
             dismissButton = { TextButton(onClick = sort::decline) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** Re-scores the songs the model was unsure about, and researches artists and albums on the web. */
+@Composable
+private fun RefineSection(sort: SortViewModel, unsure: Int, artists: Int, albums: Int, research: SortRun?, enabled: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.researched_size, artists, albums), style = MaterialTheme.typography.bodyMedium)
+        if (research?.active == true) {
+            Text(stringResource(R.string.research_progress, research.sorted, research.total, money(research.spent)), style = MaterialTheme.typography.bodySmall)
+            TextButton(sort::stopResearch) { Text(stringResource(R.string.stop)) }
+        } else if (research != null) {
+            research.error?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
+            val ended = if (research.capReached) R.string.research_capped else R.string.research_ended
+            Text(stringResource(ended, research.sorted, money(research.spent)), style = MaterialTheme.typography.bodySmall)
+        }
+        if (unsure > 0) {
+            OutlinedButton(sort::prepareRescore, enabled = enabled && !sort.checking) { Text(stringResource(R.string.rescore_songs, unsure)) }
+        }
+        OutlinedButton(sort::prepareResearch, enabled = enabled && !sort.checking) { Text(stringResource(R.string.research_trial)) }
     }
 }
 

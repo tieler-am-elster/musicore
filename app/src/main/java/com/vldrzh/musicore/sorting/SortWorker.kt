@@ -24,7 +24,8 @@ class SortWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val apiKey = settings.apiKey ?: throw ModelException("Enter your OpenRouter API key first.", retry = false)
             val model = OpenRouter(apiKey, settings.model)
             val dao = (applicationContext as MusicoreApplication).database.sortDao()
-            val end = SongSorter(dao, model, model.price(), settings.cap).run(last.spent) { progress ->
+            val rescore = inputData.getBoolean(RESCORE, false)
+            val end = SongSorter(dao, model, model.price(), settings.cap, modelName = settings.model, rescore = rescore).run(last.spent) { progress ->
                 last = progress
                 settings.setSpent(runId, progress.spent)
                 setProgress(progress.toData())
@@ -43,11 +44,13 @@ class SortWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         const val END = "end"
         const val ERROR = "error"
         const val WORK = "sort-songs"
+        private const val RESCORE = "rescore"
 
         private fun SortProgress.toData() = workDataOf(SORTED to sorted, TOTAL to total, SPENT to spent)
 
-        fun start(context: Context) {
+        fun start(context: Context, rescore: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<SortWorker>()
+                .setInputData(workDataOf(RESCORE to rescore))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)

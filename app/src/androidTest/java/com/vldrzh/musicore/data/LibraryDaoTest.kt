@@ -120,7 +120,7 @@ class LibraryDaoTest {
     fun sortedSongsShowUpUnderTheirTags() = runBlocking {
         val songs = db.sortDao().unsorted().associateBy { it.title }
         val sort = SongSort(listOf("Post-rock"), listOf("Focus", "Calm"), 2, 2, 3, 2, 4, "", true)
-        db.sortDao().save(mapOf(songs.getValue("Pure as Snow").id to sort, songs.getValue("1/1").id to sort.copy(genres = listOf("Ambient"))))
+        db.sortDao().save(mapOf(songs.getValue("Pure as Snow").id to sort, songs.getValue("1/1").id to sort.copy(genres = listOf("Ambient"))), "test/model")
 
         assertEquals(setOf("Focus" to 2, "Calm" to 2), dao.tags(TagKind.MOOD).first().map { it.name to it.songs }.toSet())
         val postRock = dao.tags(TagKind.GENRE).first().single { it.name == "Post-rock" }
