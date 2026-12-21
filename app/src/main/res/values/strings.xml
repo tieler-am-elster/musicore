@@ -12,6 +12,7 @@
     <string name="not_built">This part isn\'t built yet.</string>
     <string name="no_player">No app on this phone can open that link.</string>
     <string name="player_missing">%1$s isn\'t installed on this phone.</string>
+    <string name="more_options">More options</string>
     <string name="open_with">Open with</string>
     <string name="open_in">Open in %1$s</string>
     <string name="open_label">Open %1$s in a player</string>
