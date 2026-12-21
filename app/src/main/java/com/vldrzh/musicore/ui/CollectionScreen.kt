@@ -393,7 +393,7 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (selected) scheme.surfaceContainer else Color.Transparent)
+            .background(if (selected) scheme.surfaceContainerHigh else Color.Transparent)
             .padding(start = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -405,8 +405,8 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
         ) {
             SmallCover(song.id.toInt(), song.artist, song.videoId)
             if (selected) {
-                Box(Modifier.size(56.dp).background(scheme.primary), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Check, null, tint = scheme.onPrimary)
+                Box(Modifier.size(56.dp).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Check, null, tint = scheme.onPrimaryContainer)
                 }
             }
         }
