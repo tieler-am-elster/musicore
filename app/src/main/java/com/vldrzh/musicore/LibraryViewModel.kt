@@ -69,6 +69,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { dao.createPlaylist(name.trim()) }
     }
 
+    /** Makes an empty collection inside [parent], and hands [done] a function that takes it away again. */
+    fun createSubCollection(parent: Long, name: String, done: (undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            val id = dao.createPlaylist(name.trim(), parent)
+            done { viewModelScope.launch { dao.deletePlaylists(listOf(id)) } }
+        }
+    }
+
     /** Deletes collections, keeping their songs, and hands [done] a function that brings them back. */
     fun deleteCollections(ids: List<Long>, done: (undo: () -> Unit) -> Unit) {
         viewModelScope.launch {

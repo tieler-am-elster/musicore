@@ -145,8 +145,8 @@ fun MusicoreApp(
                     when (shown.place) {
                         Place.HOME -> when (tab) {
                             Tab.ASSISTANT -> AssistantScreen(assistant, add, library.player, actions)
-                            Tab.LIBRARY -> LibraryScreen(library, assistant, add, actions)
-                            Tab.SAVED -> SavedScreen(library, actions)
+                            Tab.LIBRARY -> LibraryScreen(library, assistant, add, descriptions, actions)
+                            Tab.SAVED -> SavedScreen(library, descriptions, actions)
                         }
                         Place.PLAYLIST, Place.ALBUM, Place.ARTIST, Place.MOOD, Place.GENRE -> CollectionScreen(library, assistant, descriptions, shown, actions)
                         Place.IMPORT -> ImportScreen(library, actions)
@@ -154,7 +154,7 @@ fun MusicoreApp(
                         Place.CHATS -> ChatsScreen(assistant, shown.id, actions)
                         Place.ADD -> AddMusicScreen(add, actions)
                         Place.ADD_DETAILS -> AddDetailsScreen(add, actions)
-                        Place.TAGS -> EditTagsScreen(library, add, shown.id, actions)
+                        Place.TAGS -> EditTagsScreen(library, add, descriptions, shown.id, actions)
                         Place.SETTINGS -> SettingsScreen(shown.id, library, sort, storage, assistant, settings, actions)
                     }
                 }

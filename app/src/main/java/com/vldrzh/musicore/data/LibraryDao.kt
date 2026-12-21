@@ -21,6 +21,8 @@ data class LibraryGroup(
     val description: String? = null,
     /** [Origin] of [description]. */
     val descriptionOrigin: String? = null,
+    /** For a collection: the collection it sits inside, if any. */
+    val parentId: Long? = null,
 )
 
 data class LibrarySong(
@@ -38,7 +40,7 @@ data class LibrarySong(
 }
 
 /** A collection with its songs, as it was before it was deleted. */
-data class DeletedPlaylist(val playlist: Playlist, val songs: List<PlaylistTrack>)
+data class DeletedPlaylist(val playlist: Playlist, val songs: List<PlaylistTrack>, val children: List<Long> = emptyList())
 
 /** A genre or mood of one song. */
 data class SongTag(val kind: String, val name: String, val origin: String)
@@ -48,7 +50,7 @@ interface LibraryDao {
     @Query(
         """SELECT p.id, p.name, COUNT(pt.trackId) AS songs, p.youtubeId,
         (SELECT t.videoId FROM playlist_tracks c JOIN tracks t ON t.id = c.trackId WHERE c.playlistId = p.id
-        ORDER BY t.albumId IS NULL, c.position LIMIT 1) AS coverId, p.description, p.descriptionOrigin FROM playlists p
+        ORDER BY t.albumId IS NULL, c.position LIMIT 1) AS coverId, p.description, p.descriptionOrigin, p.parentId FROM playlists p
         LEFT JOIN playlist_tracks pt ON pt.playlistId = p.id GROUP BY p.id ORDER BY p.name COLLATE NOCASE""",
     )
     fun playlists(): Flow<List<LibraryGroup>>
@@ -175,13 +177,18 @@ interface LibraryDao {
     suspend fun existing(ids: List<Long>): List<Long>
 
     /** Makes an empty collection of the user's own, and returns its ID. */
-    suspend fun createPlaylist(name: String): Long = insert(Playlist(name = name, metrolistId = "musicore:" + UUID.randomUUID()))
+    suspend fun createPlaylist(name: String, parentId: Long? = null): Long =
+        insert(Playlist(name = name, metrolistId = "musicore:" + UUID.randomUUID(), parentId = parentId))
 
     /** Deletes the collections, not their songs, and returns what [restorePlaylists] needs to bring them back. */
     @Transaction
     suspend fun deletePlaylists(ids: List<Long>): List<DeletedPlaylist> {
-        val gone = ids.mapNotNull { id -> playlistRow(id)?.let { DeletedPlaylist(it, playlistRows(id)) } }
-        for (item in gone) deletePlaylist(item.playlist.id)
+        val gone = ids.mapNotNull { id -> playlistRow(id)?.let { DeletedPlaylist(it, playlistRows(id), childIds(id)) } }
+        // Sub-collections of a deleted collection are not deleted: they move up to where it was.
+        for (item in gone) {
+            moveChildren(item.playlist.id, item.playlist.parentId)
+            deletePlaylist(item.playlist.id)
+        }
         return gone
     }
 
@@ -193,8 +200,18 @@ interface LibraryDao {
             if (restore(item.playlist) == -1L) continue
             val kept = existing(item.songs.map { it.trackId }).toHashSet()
             insert(item.songs.filter { it.trackId in kept })
+            for (child in item.children) setParent(child, item.playlist.id)
         }
     }
+
+    @Query("SELECT id FROM playlists WHERE parentId = :id")
+    suspend fun childIds(id: Long): List<Long>
+
+    @Query("UPDATE playlists SET parentId = :to WHERE parentId = :from")
+    suspend fun moveChildren(from: Long, to: Long?)
+
+    @Query("UPDATE playlists SET parentId = :parent WHERE id = :id")
+    suspend fun setParent(id: Long, parent: Long?)
 
     @Query("SELECT * FROM playlists WHERE id = :id")
     suspend fun playlistRow(id: Long): Playlist?

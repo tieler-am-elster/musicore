@@ -42,7 +42,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.data.Origin
+import com.vldrzh.musicore.data.Subject
+import com.vldrzh.musicore.data.SubjectKind
+import androidx.compose.runtime.remember
 import com.vldrzh.musicore.data.SongTag
 import com.vldrzh.musicore.data.TagKind
 import com.vldrzh.musicore.sorting.SortPrompt
@@ -89,7 +93,8 @@ data class TagDraft(
 
 /** Changes the genres and moods of a song in the library. */
 @Composable
-fun EditTagsScreen(library: LibraryViewModel, add: AddMusicViewModel, songId: Long, actions: AppActions) {
+fun EditTagsScreen(library: LibraryViewModel, add: AddMusicViewModel, descriptions: DescriptionViewModel, songId: Long, actions: AppActions) {
+    val description by remember(songId) { descriptions.trackDescription(songId) }.collectAsState(initial = null)
     val songs by library.songs.collectAsState()
     val libraryGenres by add.genres.collectAsState(initial = emptyList())
     val before by produceState<List<SongTag>?>(null, songId) { value = library.songTags(songId) }
@@ -110,6 +115,7 @@ fun EditTagsScreen(library: LibraryViewModel, add: AddMusicViewModel, songId: Lo
                 SmallCover(song.id.toInt(), song.artist, song.videoId)
                 RowText(song.title, song.detail(), Modifier.weight(1f).padding(start = 12.dp))
             }
+            DescriptionCard(description?.text, description?.origin, Subject(SubjectKind.TRACK, songId), descriptions, actions)
             TagPicker(
                 shown,
                 libraryGenres,

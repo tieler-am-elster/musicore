@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibraryGroup
 import com.vldrzh.musicore.data.TagKind
+import com.vldrzh.musicore.manage.LibraryEdits
 
 /** Asks for one line of text, such as a new name. */
 @Composable
@@ -58,7 +59,7 @@ fun CollectionPickerDialog(collections: List<LibraryGroup>, exclude: Long?, onDi
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     items(collections.filter { it.id != exclude }, key = { it.id }) { group ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(group.id) }, verticalAlignment = Alignment.CenterVertically) {
-                            Text(group.name, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                            Text(collectionPath(group, collections), Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 pluralStringResource(R.plurals.songs, group.songs, group.songs),
                                 style = MaterialTheme.typography.bodySmall,
@@ -145,6 +146,93 @@ fun ConfirmDialog(title: String, text: String, confirm: Int, onDismiss: () -> Un
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onConfirm) { Text(stringResource(confirm)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** The name of a collection with the ones it sits inside, such as "Focus › Drone". */
+fun collectionPath(group: LibraryGroup, all: List<LibraryGroup>): String {
+    val names = mutableListOf(group.name)
+    var up = group.parentId
+    var guard = 0
+    while (up != null && guard++ < 8) {
+        val parent = all.find { it.id == up } ?: break
+        names.add(0, parent.name)
+        up = parent.parentId
+    }
+    return names.joinToString(" › ")
+}
+
+/** Where songs can go: a collection, a mood or a genre, each an existing one or a new one. */
+private enum class Target(val label: Int) { COLLECTION(R.string.collection), MOOD(R.string.mood), GENRE(R.string.genre) }
+
+/**
+ * Asks where to put songs, by hand: pick a collection, mood or genre, or type a name to make a new one.
+ * [from] is left out of the list, as the songs are leaving it.
+ */
+@Composable
+fun MoveDialog(
+    count: Int,
+    collections: List<LibraryGroup>,
+    moods: List<LibraryGroup>,
+    genres: List<LibraryGroup>,
+    from: LibraryEdits.Spot?,
+    onDismiss: () -> Unit,
+    onMove: (LibraryEdits.Spot, label: String) -> Unit,
+) {
+    var target by rememberSaveable { mutableStateOf(Target.COLLECTION) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    val query = typed.trim()
+    val options: List<Pair<LibraryEdits.Spot, String>> = when (target) {
+        Target.COLLECTION -> collections.map { LibraryEdits.Spot.Collection(it.id) as LibraryEdits.Spot to collectionPath(it, collections) }
+        Target.MOOD -> moods.map { LibraryEdits.Spot.Tag(TagKind.MOOD, it.name) as LibraryEdits.Spot to it.name }
+        Target.GENRE -> genres.map { LibraryEdits.Spot.Tag(TagKind.GENRE, it.name) as LibraryEdits.Spot to it.name }
+    }.filter { it.first != from }.sortedBy { it.second.lowercase() }
+    val shown = options.filter { query.isEmpty() || it.second.contains(query, ignoreCase = true) }
+    val exact = options.any { it.second.equals(query, ignoreCase = true) }
+    val fresh: LibraryEdits.Spot? = when {
+        query.isEmpty() || exact -> null
+        target == Target.COLLECTION -> LibraryEdits.Spot.NewCollection(query)
+        else -> LibraryEdits.Spot.Tag(if (target == Target.MOOD) TagKind.MOOD else TagKind.GENRE, query.lowercase())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.move_songs_to, count, count)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (t in Target.entries) SelectChip(stringResource(t.label), target == t, { target = t })
+                }
+                PillField(
+                    typed,
+                    { typed = it },
+                    stringResource(R.string.search_or_new_name),
+                    imeAction = ImeAction.Done,
+                    onDone = { fresh?.let { onMove(it, query) } },
+                )
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    if (fresh != null) {
+                        item {
+                            Text(
+                                stringResource(R.string.create_and_move, query),
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onMove(fresh, query) }.padding(vertical = 12.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    items(shown, key = { it.first.toString() }) { (spot, label) ->
+                        Text(
+                            label,
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onMove(spot, label) }.padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

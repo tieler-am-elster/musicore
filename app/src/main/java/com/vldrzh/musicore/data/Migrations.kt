@@ -10,13 +10,21 @@ import androidx.sqlite.execSQL
  * descriptions. A phone may hold any of them, so every step into version 7 looks at what is actually
  * there and adds only what is missing. It is safe to run on a database that already has everything.
  */
-val MIGRATIONS = (2..6).map { from ->
-    object : Migration(from, 7) {
-        override suspend fun migrate(connection: SQLiteConnection) = repairToVersion7(connection)
+val MIGRATIONS = (2..7).map { from ->
+    object : Migration(from, 8) {
+        override suspend fun migrate(connection: SQLiteConnection) = repairToVersion8(connection)
     }
 }.toTypedArray()
 
 private val DESCRIPTION_TABLES = listOf("artists", "albums", "playlists", "tags")
+
+/** Version 8 adds sub-collections: a collection may sit inside another one. */
+suspend fun repairToVersion8(connection: SQLiteConnection) {
+    repairToVersion7(connection)
+    addColumn(connection, "playlists", "parentId", "INTEGER")
+    addColumn(connection, "tracks", "description", "TEXT")
+    addColumn(connection, "tracks", "descriptionOrigin", "TEXT")
+}
 
 suspend fun repairToVersion7(connection: SQLiteConnection) {
     for (table in DESCRIPTION_TABLES) {

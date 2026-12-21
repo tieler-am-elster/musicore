@@ -13,7 +13,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
         Tag::class, TrackTag::class, TrackProfile::class, BlockedTag::class, ArtistProfile::class, AlbumProfile::class,
         LibraryCollection::class, CollectionCategory::class, CollectionEntry::class, ChangeSet::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class MusicDatabase : RoomDatabase() {

@@ -11,6 +11,7 @@ enum class SubjectKind(val label: String) {
     ARTIST("artist"),
     GENRE("genre"),
     MOOD("mood"),
+    TRACK("song"),
 }
 
 data class Subject(val kind: SubjectKind, val id: Long)
@@ -89,6 +90,25 @@ interface DescriptionDao : DescriptionStore {
     @Query("SELECT name FROM tags WHERE id = :id AND kind = :kind")
     suspend fun tagName(id: Long, kind: String): String?
 
+    @Query("SELECT description AS text, descriptionOrigin AS origin FROM tracks WHERE id = :id AND description IS NOT NULL")
+    fun trackDescription(id: Long): kotlinx.coroutines.flow.Flow<Description?>
+
+    @Query("SELECT t.title || ' by ' || ar.name FROM tracks t JOIN artists ar ON ar.id = t.artistId WHERE t.id = :id")
+    suspend fun trackName(id: Long): String?
+
+    /** The song's album, then its genres and moods. */
+    @Query(
+        """SELECT al.title FROM tracks t JOIN albums al ON al.id = t.albumId WHERE t.id = :id
+        UNION ALL SELECT g.name FROM track_tags tt JOIN tags g ON g.id = tt.tagId WHERE tt.trackId = :id""",
+    )
+    suspend fun trackRelated(id: Long): List<String>
+
+    @Query("UPDATE tracks SET description = :text, descriptionOrigin = :origin WHERE id = :id AND (:force OR descriptionOrigin IS NOT 'user')")
+    suspend fun setTrack(id: Long, text: String?, origin: String?, force: Boolean): Int
+
+    @Query("UPDATE tracks SET descriptionOrigin = :origin WHERE id = :id AND description IS NOT NULL")
+    suspend fun originTrack(id: Long, origin: String): Int
+
     /** The artists with most songs in the playlist. */
     @Query(
         """SELECT ar.name FROM playlist_tracks pt JOIN tracks t ON t.id = pt.trackId JOIN artists ar ON ar.id = t.artistId
@@ -149,6 +169,7 @@ interface DescriptionDao : DescriptionStore {
             SubjectKind.ALBUM -> albumName(id)?.let { ToDescribe(subject, it, albumRelated(id)) }
             SubjectKind.ARTIST -> artistName(id)?.let { ToDescribe(subject, it, artistRelated(id)) }
             SubjectKind.GENRE, SubjectKind.MOOD -> tagName(id, subject.kind.name.lowercase())?.let { ToDescribe(subject, it, tagArtists(id, RELATED)) }
+            SubjectKind.TRACK -> trackName(id)?.let { ToDescribe(subject, it, trackRelated(id)) }
         }
     }
 
@@ -177,6 +198,7 @@ interface DescriptionDao : DescriptionStore {
             SubjectKind.ALBUM -> originAlbum(subject.id, origin)
             SubjectKind.ARTIST -> originArtist(subject.id, origin)
             SubjectKind.GENRE, SubjectKind.MOOD -> originTag(subject.id, origin)
+            SubjectKind.TRACK -> originTrack(subject.id, origin)
         }
     }
 
@@ -186,6 +208,7 @@ interface DescriptionDao : DescriptionStore {
             SubjectKind.ALBUM -> setAlbum(subject.id, text, origin, force)
             SubjectKind.ARTIST -> setArtist(subject.id, text, origin, force)
             SubjectKind.GENRE, SubjectKind.MOOD -> setTag(subject.id, text, origin, force)
+            SubjectKind.TRACK -> setTrack(subject.id, text, origin, force)
         }
     }
 }
