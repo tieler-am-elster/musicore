@@ -54,6 +54,8 @@ data class Track(
     val trackNumber: Int? = null,
     val durationMs: Long? = null,
     val liked: Boolean = false,
+    val description: String? = null,
+    val descriptionOrigin: String? = null,
 )
 
 @Entity(tableName = "playlists", indices = [Index("metrolistId", unique = true)])
@@ -68,6 +70,8 @@ data class Playlist(
     @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
     val description: String? = null,
     val descriptionOrigin: String? = null,
+    /** The collection this one sits inside, or null for a top-level collection. */
+    val parentId: Long? = null,
 )
 
 @Entity(

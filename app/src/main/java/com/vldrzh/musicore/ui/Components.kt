@@ -4,6 +4,7 @@ package com.vldrzh.musicore.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,9 +33,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,11 +61,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Links
 import com.vldrzh.musicore.MusicoreApplication
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibrarySong
+import com.vldrzh.musicore.manage.LibraryEdits
+import com.vldrzh.musicore.sorting.SortPrompt
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -233,7 +239,7 @@ fun BoxScope.Picture(address: String) {
 
 /** The 56 dp cover in song rows. */
 @Composable
-fun SmallCover(seed: Int, name: String, videoId: String) {
+fun SmallCover(seed: Int, name: String, videoId: String, picture: String? = null) {
     val colors = coverColors(seed)
     Box(
         Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.background)
@@ -245,7 +251,7 @@ fun SmallCover(seed: Int, name: String, videoId: String) {
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 4.dp),
             color = colors.ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
         )
-        Cover(videoId)
+        if (picture != null) Picture(picture) else Cover(videoId)
     }
 }
 
@@ -313,10 +319,16 @@ fun RowText(title: String, detail: String, modifier: Modifier = Modifier, maxLin
 
 /** The text of a song row, which opens the song's tags. */
 @Composable
-fun SongText(song: LibrarySong, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun SongText(song: LibrarySong, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     Box(
         modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
-            .clickable(onClickLabel = stringResource(R.string.edit_tags), onClick = onClick)
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.edit_tags),
+                onLongClickLabel = stringResource(R.string.track_options),
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) { RowText(song.title, detail) }
@@ -364,11 +376,13 @@ fun SelectionBar(count: Int, onClear: () -> Unit, actions: @Composable RowScope.
 
 /** A song with a heart that puts it in Saved or takes it out, and a button that opens it in a player. */
 @Composable
-fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, actions: AppActions, modifier: Modifier = Modifier) {
+fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, descriptions: DescriptionViewModel, actions: AppActions, modifier: Modifier = Modifier) {
     val message = stringResource(if (song.liked) R.string.removed else R.string.added_label, song.title)
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val resources = LocalContext.current.resources
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SmallCover(song.id.toInt(), song.artist, song.videoId)
-        SongText(song, song.detail(), { actions.navigator.open(Route(Place.TAGS, song.id)) }, Modifier.weight(1f))
+        SongText(song, song.detail(), { actions.navigator.open(Route(Place.TAGS, song.id)) }, Modifier.weight(1f), onLongClick = { dialog = "track" })
         IconAction(
             if (song.liked) Icons.HeartFilled else Icons.Heart,
             stringResource(if (song.liked) R.string.remove_label else R.string.add_label, song.title),
@@ -379,5 +393,56 @@ fun HeartSongRow(song: LibrarySong, library: LibraryViewModel, actions: AppActio
             tint = if (song.liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         IconAction(Icons.Open, stringResource(R.string.open_label, song.title), { actions.play(Links.song(song.videoId), null) })
+    }
+    if (dialog != null) {
+        val collections by library.playlists.collectAsState()
+        val moods by library.moods.collectAsState()
+        val genres by library.genres.collectAsState()
+        val failed = { text: String -> actions.notify(text, null) }
+        val close = { dialog = null }
+        when (dialog) {
+            "track" -> TrackMenuDialog(song, false, close) { choice ->
+                when (choice) {
+                    TrackChoice.OPEN -> { close(); actions.play(Links.song(song.videoId), null) }
+                    TrackChoice.MOVE -> dialog = "move"
+                    TrackChoice.ADD -> dialog = "pick"
+                    TrackChoice.TAGS -> dialog = "tags"
+                    TrackChoice.DESCRIBE -> dialog = "describe"
+                    TrackChoice.DETAILS -> { close(); actions.navigator.open(Route(Place.TAGS, song.id)) }
+                    TrackChoice.SAVED, TrackChoice.REMOVE -> {
+                        close()
+                        library.setSaved(listOf(song), !song.liked)
+                        actions.notify(message) { library.setSaved(listOf(song), song.liked) }
+                    }
+                }
+            }
+            "describe" -> TrackDescriptionDialog(song, descriptions, close)
+            "move" -> MoveDialog(1, collections.orEmpty(), moods.orEmpty(), genres.orEmpty(), null, close) { spot, label ->
+                close()
+                library.edit({ LibraryEdits.moveSongs(it, null, spot, listOf(song.id)) }, failed) { undo -> actions.notify(resources.getString(R.string.moved_to, label), undo) }
+            }
+            "pick" -> CollectionPickerDialog(
+                collections.orEmpty(),
+                null,
+                close,
+                { target ->
+                    close()
+                    val label = collections?.find { it.id == target }?.name.orEmpty()
+                    library.edit({ LibraryEdits.addToCollection(it, target, listOf(song.id)) }, failed) { undo -> actions.notify(resources.getString(R.string.added_to_collection, label), undo) }
+                },
+                { text ->
+                    close()
+                    library.edit({ LibraryEdits.createCollection(it, text, listOf(song.id)) }, failed) { undo -> actions.notify(resources.getString(R.string.collection_made, text.trim()), undo) }
+                },
+            )
+            "tags" -> TagEditDialog(1, genres.orEmpty().map { it.name }, (SortPrompt.MOODS + moods.orEmpty().map { it.name }).distinct(), close) { action, kind, text ->
+                close()
+                val clean = text.trim().lowercase()
+                when (action) {
+                    TagAction.ADD -> library.edit({ LibraryEdits.addTag(it, kind, text, listOf(song.id)) }, failed) { undo -> actions.notify(resources.getString(R.string.tag_added, clean), undo) }
+                    TagAction.REMOVE -> library.edit({ LibraryEdits.removeTag(it, kind, text, listOf(song.id)) }, failed) { undo -> actions.notify(resources.getString(R.string.tag_removed, clean), undo) }
+                }
+            }
+        }
     }
 }

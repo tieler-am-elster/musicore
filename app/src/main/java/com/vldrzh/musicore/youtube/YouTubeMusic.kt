@@ -35,10 +35,10 @@ data class FoundAlbum(
 )
 
 /** An artist in search results, before the artist's page is read. [channelId] is the browse ID of the page. */
-data class ArtistHit(val channelId: String, val name: String, val details: List<String>)
+data class ArtistHit(val channelId: String, val name: String, val details: List<String>, val picture: String? = null)
 
 /** An album in search results, before its page is read. */
-data class AlbumHit(val browseId: String, val title: String, val details: List<String>)
+data class AlbumHit(val browseId: String, val title: String, val details: List<String>, val picture: String? = null)
 
 /**
  * Looks songs up the way YouTube Music's own website does, without an account or a key. The interface
@@ -148,14 +148,14 @@ object YouTubeMusic {
         val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
         val title = item.column(0).joinToString("") { it.text }.trim()
         if (id == null || !id.startsWith("MPRE") || title.isEmpty()) return@mapNotNull null
-        AlbumHit(id, title, item.column(1).map { it.text.trim() })
+        AlbumHit(id, title, item.column(1).map { it.text.trim() }, pictureOf(item))
     }.distinctBy { it.browseId }
 
     fun parseArtistSearch(text: String): List<ArtistHit> = all(text, ROW).mapNotNull { item ->
         val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
         val name = item.column(0).joinToString("") { it.text }.trim()
         if (id == null || !id.startsWith("UC") || name.isEmpty()) return@mapNotNull null
-        ArtistHit(id, name, item.column(1).map { it.text.trim() }.filter { it.isNotEmpty() && it != "•" })
+        ArtistHit(id, name, item.column(1).map { it.text.trim() }.filter { it.isNotEmpty() && it != "•" }, pictureOf(item))
     }.distinctBy { it.channelId }
 
     /** An album shelf of an artist page: what it shows, and where the full list is (browse ID and parameters). */
@@ -176,7 +176,7 @@ object YouTubeMusic {
         val id = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
         val title = item.optJSONObject("title").runs().joinToString("") { it.text }.trim()
         if (id == null || !id.startsWith("MPRE") || title.isEmpty()) return@mapNotNull null
-        AlbumHit(id, title, item.optJSONObject("subtitle").runs().map { it.text.trim() })
+        AlbumHit(id, title, item.optJSONObject("subtitle").runs().map { it.text.trim() }, pictureOf(item))
     }.distinctBy { it.browseId }
 
     private fun parseAlbumGrid(text: String): List<AlbumHit> = parseAlbumGrid(parse(text))
@@ -229,6 +229,14 @@ object YouTubeMusic {
         val title = item.column(0).joinToString("") { it.text }.trim()
         if (title.isEmpty() || address == null || !Pictures.isAddress(address)) return@mapNotNull null
         FoundPicture(title, item.column(1).map { it.text.trim() }, address)
+    }
+
+    /** The largest picture of a search row or album tile, if it has one from YouTube's own picture servers. */
+    private fun pictureOf(item: JSONObject): String? {
+        val renderer = (item.optJSONObject("thumbnail") ?: item.optJSONObject("thumbnailRenderer"))?.optJSONObject("musicThumbnailRenderer")
+        val pictures = renderer?.optJSONObject("thumbnail")?.optJSONArray("thumbnails") ?: return null
+        // The largest comes last.
+        return pictures.optJSONObject(pictures.length() - 1)?.optString("url")?.let(Pictures::large)?.takeIf(Pictures::isAddress)
     }
 
     /** The texts in one column of a search result: the title, then the details. */

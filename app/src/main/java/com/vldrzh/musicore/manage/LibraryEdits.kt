@@ -85,6 +85,43 @@ object LibraryEdits {
         return clean
     }
 
+    // ---- Moving songs ----
+
+    /** Where songs are taken from, or put: a collection, or a genre or mood by name. */
+    sealed interface Spot {
+        data class Collection(val id: Long) : Spot
+        data class NewCollection(val name: String) : Spot
+        data class Tag(val kind: String, val name: String) : Spot
+    }
+
+    /**
+     * Puts the songs in [target] and, if they come from a collection or a genre or mood ([from]), takes them out of it,
+     * which is what moving is. Songs that are already in the target are just taken out of the source.
+     */
+    fun moveSongs(library: Library, from: Spot?, target: Spot, songs: List<Long>): ChangeSet {
+        val ids = songs.distinct()
+        if (from == target) throw ChangeException("The songs are already there.")
+        val parts = mutableListOf<ChangeSet>()
+        fun part(make: () -> ChangeSet) { try { parts += make() } catch (_: ChangeException) { /* nothing to do for this part */ } }
+        when (target) {
+            is Spot.Collection -> part { addToCollection(library, target.id, ids) }
+            is Spot.NewCollection -> parts += createCollection(library, target.name, ids)
+            is Spot.Tag -> part { addTag(library, target.kind, target.name, ids) }
+        }
+        when (from) {
+            is Spot.Collection -> part { removeFromCollection(library, from.id, ids) }
+            is Spot.Tag -> part { removeTag(library, from.kind, from.name, ids) }
+            else -> Unit
+        }
+        val whole = ChangeSet(
+            collections = parts.flatMap { it.collections },
+            addedTags = parts.flatMap { it.addedTags },
+            removedTags = parts.flatMap { it.removedTags },
+        )
+        if (whole.isEmpty) throw ChangeException("The songs are already there.")
+        return whole
+    }
+
     // ---- Genres and moods ----
 
     /** Gives the songs the genre or mood, making it if it doesn't exist. A copy that the AI wrote becomes the user's, so it is locked. */

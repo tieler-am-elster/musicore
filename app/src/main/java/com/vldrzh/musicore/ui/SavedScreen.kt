@@ -18,11 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
 
 @Composable
-fun SavedScreen(library: LibraryViewModel, actions: AppActions) {
+fun SavedScreen(library: LibraryViewModel, descriptions: DescriptionViewModel, actions: AppActions) {
     val saved by library.savedSongs.collectAsState()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val songs = saved ?: return
@@ -44,7 +45,7 @@ fun SavedScreen(library: LibraryViewModel, actions: AppActions) {
         if (songs.isEmpty()) EmptyState(stringResource(R.string.saved_empty))
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(songs.filter { artist == null || it.artist == artist }, key = { it.id }) { song ->
-                HeartSongRow(song, library, actions, Modifier.animateItem())
+                HeartSongRow(song, library, descriptions, actions, Modifier.animateItem())
             }
         }
     }

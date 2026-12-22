@@ -482,4 +482,25 @@
     <string name="move">Move</string>
     <string name="and_more">and %1$d more</string>
     <color name="ic_launcher_background">#4A3F8C</color>
+    <string name="collection">Collection</string>
+    <plurals name="move_songs_to">
+        <item quantity="one">Move %1$d song to</item>
+        <item quantity="other">Move %1$d songs to</item>
+    </plurals>
+    <string name="search_or_new_name">Search, or type a new name</string>
+    <string name="create_and_move">Create “%1$s” and move here</string>
+    <string name="moved_to">Moved to “%1$s”</string>
+    <string name="move_to">Move to…</string>
+    <string name="new_sub_collection">New sub-collection</string>
+    <string name="sub_collections">Sub-collections</string>
+    <string name="sub_collection_made">Made “%1$s” inside this collection</string>
+    <string name="inside_collection">Inside %1$s</string>
+    <string name="track_options">Options for this song</string>
+    <string name="long_press_hint">Options for %1$s</string>
+    <string name="edit_name_hint">Tap the name to rename</string>
+    <string name="add_to_saved_menu">Add to Saved</string>
+    <string name="remove_from_saved_menu">Remove from Saved</string>
+    <string name="edit_genres_moods">Edit genres and moods</string>
+    <string name="song_description">Song description</string>
+    <string name="drag_to_reorder">Drag to move %1$s</string>
 </resources>

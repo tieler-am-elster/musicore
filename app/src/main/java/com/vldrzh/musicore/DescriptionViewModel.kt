@@ -136,6 +136,8 @@ class DescriptionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun trackDescription(id: Long) = dao.trackDescription(id)
+
     fun edit(subject: Subject, text: String) {
         viewModelScope.launch { dao.saveUser(subject, text); refresh() }
     }

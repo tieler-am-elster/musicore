@@ -121,4 +121,22 @@ class LibraryEditsTest {
         assertEquals(change.removedTags, change.inverse().addedTags)
         assertThrows(ChangeException::class.java) { LibraryEdits.deleteTag(library, TagKind.MOOD, "no such mood") }
     }
+
+    @Test
+    fun movesSongsOutOfACollectionIntoANewOneInOneChange() {
+        val change = LibraryEdits.moveSongs(library, LibraryEdits.Spot.Collection(1), LibraryEdits.Spot.NewCollection(" Night "), mono)
+        val made = change.collections.single { it.before == null }.after!!
+        assertEquals("Night", made.name)
+        assertEquals(mono, made.songs)
+        assertEquals(focus.songs - mono.toSet(), change.collections.single { it.id == 1L }.after!!.songs)
+        assertThrows(ChangeException::class.java) { LibraryEdits.moveSongs(library, LibraryEdits.Spot.Collection(1), LibraryEdits.Spot.Collection(1), mono) }
+    }
+
+    @Test
+    fun movesSongsFromOneMoodToAnother() {
+        val from = library.tags.entries.first { (_, rows) -> rows.any { it.kind == TagKind.MOOD && it.name == "aggressive" } }.key
+        val change = LibraryEdits.moveSongs(library, LibraryEdits.Spot.Tag(TagKind.MOOD, "aggressive"), LibraryEdits.Spot.Tag(TagKind.MOOD, "calm"), listOf(from))
+        assertTrue(change.removedTags.any { it.trackId == from && it.name == "aggressive" })
+        assertTrue(change.addedTags.any { it.trackId == from && it.name == "calm" && it.origin == Origin.USER })
+    }
 }

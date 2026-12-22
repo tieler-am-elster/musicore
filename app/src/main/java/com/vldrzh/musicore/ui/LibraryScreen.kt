@@ -61,9 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vldrzh.musicore.DescriptionViewModel
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.data.LibraryGroup
+import com.vldrzh.musicore.data.TagKind
+import com.vldrzh.musicore.manage.LibraryEdits
 
 private enum class Shelf(@StringRes val label: Int, val place: Place) {
     COLLECTIONS(R.string.collections, Place.PLAYLIST),
@@ -78,7 +81,7 @@ private data class Tile(val place: Place, val group: LibraryGroup) {
 }
 
 @Composable
-fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add: AddMusicViewModel, actions: AppActions) {
+fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add: AddMusicViewModel, descriptions: DescriptionViewModel, actions: AppActions) {
     val playlists by library.playlists.collectAsState()
     val albums by library.albums.collectAsState()
     val artists by library.artists.collectAsState()
@@ -94,10 +97,14 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
     }
     var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var naming by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val groups = listOf(playlists, albums, moods, genres, artists) // In the order of Shelf.
     val tiles = remember(groups, shelf, search) {
         Shelf.entries.filter { search.isNotEmpty() || it == shelf }
-            .flatMap { from -> groups[from.ordinal].orEmpty().map { Tile(from.place, it) } }
+            .flatMap { from ->
+                // Sub-collections are found inside their collection, or by searching.
+                groups[from.ordinal].orEmpty().filter { from != Shelf.COLLECTIONS || search.isNotEmpty() || it.parentId == null }.map { Tile(from.place, it) }
+            }
             .filter { it.group.name.contains(search, ignoreCase = true) }
     }
     val songs = if (search.isEmpty()) emptyList() else library.songs.collectAsState().value
@@ -156,7 +163,7 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        items(foundSongs, key = { "song${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { HeartSongRow(it, library, actions) }
+                        items(foundSongs, key = { "song${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { HeartSongRow(it, library, descriptions, actions) }
                     }
                 }
                 search.isNotEmpty() -> EmptyState(stringResource(R.string.search_empty, search))
@@ -190,6 +197,10 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
                     },
                     tint,
                 )
+                val only = chosen.singleOrNull()
+                if (only != null && only.place in listOf(Place.PLAYLIST, Place.MOOD, Place.GENRE)) {
+                    IconAction(Icons.Edit, stringResource(R.string.rename), { renaming = true }, tint)
+                }
                 if (deletable) {
                     IconAction(
                         Icons.Delete,
@@ -214,6 +225,26 @@ fun LibraryScreen(library: LibraryViewModel, assistant: AssistantViewModel, add:
             onCreate = { naming = true },
             onAdd = addMusic,
         )
+    }
+    val only = chosen.singleOrNull()
+    if (renaming && only != null) {
+        val place = only.place
+        val kind = if (place == Place.MOOD) TagKind.MOOD else TagKind.GENRE
+        val old = only.group.name
+        NameDialog(
+            if (place == Place.PLAYLIST) R.string.rename_collection else if (place == Place.MOOD) R.string.rename_mood else R.string.rename_genre,
+            R.string.collection_name,
+            old,
+            R.string.rename,
+            { renaming = false },
+        ) { text ->
+            renaming = false
+            selected = emptyList()
+            val message = context.getString(R.string.renamed_to, text.trim().let { if (place == Place.PLAYLIST) it else it.lowercase() })
+            val failed = { m: String -> actions.notify(m, null) }
+            if (place == Place.PLAYLIST) library.edit({ LibraryEdits.renameCollection(it, only.group.id, text) }, failed) { undo -> actions.notify(message, undo) }
+            else library.edit({ LibraryEdits.renameTag(it, kind, old, text) }, failed, listOf(kind to old)) { undo -> actions.notify(message, undo) }
+        }
     }
     if (naming) NewCollectionDialog({ naming = false }) { name ->
         naming = false

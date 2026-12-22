@@ -6,7 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,8 +125,12 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
         actions.navigator.home(Tab.ASSISTANT)
     }
     val resources = LocalContext.current.resources
-    val picks = songs.filter { it.id in selected }.distinctBy { it.id }.map { stringResource(R.string.song_by, it.title, it.artist) }
-    val move = stringResource(R.string.request_songs, name, picks.joinToString(", "))
+    val here: LibraryEdits.Spot? = when {
+        inPlaylistNow(route) -> LibraryEdits.Spot.Collection(route.id)
+        route.place == Place.MOOD -> LibraryEdits.Spot.Tag(TagKind.MOOD, name)
+        route.place == Place.GENRE -> LibraryEdits.Spot.Tag(TagKind.GENRE, name)
+        else -> null
+    }
 
     BackHandler(selected.isNotEmpty()) { selected = emptyList() }
 
@@ -136,7 +144,10 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
     val allCollections by library.playlists.collectAsState()
     val allMoods by library.moods.collectAsState()
     val allGenres by library.genres.collectAsState()
-    val ids = selected.toList()
+    var single by rememberSaveable { mutableStateOf<Long?>(null) }
+    val subs = remember(allCollections, route) { allCollections.orEmpty().filter { it.parentId == route.id && route.place == Place.PLAYLIST } }
+    val parent = group?.parentId?.let { up -> allCollections?.find { it.id == up } }
+    val ids = single?.let { listOf(it) } ?: selected.toList()
     val inPlaylist = route.place == Place.PLAYLIST
 
     Box(Modifier.fillMaxSize()) {
@@ -174,6 +185,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                             )
                         }
                         if (inPlaylist) {
+                            DropdownMenuItem({ Text(stringResource(R.string.new_sub_collection)) }, { menu = false; dialog = "sub" })
                             DropdownMenuItem(
                                 { Text(stringResource(R.string.delete_collection)) },
                                 { menu = false; library.deleteCollectionsEdit(listOf(route.id), failed) { undo -> actions.notify(deleted, undo) } },
@@ -185,7 +197,22 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        Text(group?.name.orEmpty(), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+                        if (parent != null) {
+                            Text(
+                                stringResource(R.string.inside_collection, parent.name),
+                                Modifier.clip(RoundedCornerShape(8.dp)).clickable { actions.navigator.open(Route(Place.PLAYLIST, parent.id)) }.padding(vertical = 4.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        val renameable = inPlaylist || isTag
+                        Row(
+                            Modifier.then(if (renameable) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = stringResource(R.string.rename)) { dialog = "rename" } else Modifier),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(group?.name.orEmpty(), Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+                            if (renameable) Icon(Icons.Edit, null, Modifier.padding(start = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(
                             pluralStringResource(R.plurals.songs, songs.size, songs.size),
                             Modifier.padding(top = 4.dp),
@@ -195,9 +222,26 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                         DescriptionCard(group?.description, group?.descriptionOrigin, subject, descriptions, actions) { ask(request) }
                     }
                 }
+                if (subs.isNotEmpty()) {
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.sub_collections), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                            for (sub in subs) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                                        .clickable { actions.navigator.open(Route(Place.PLAYLIST, sub.id)) }.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(sub.name, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                                    Text(pluralStringResource(R.plurals.songs, sub.songs, sub.songs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
                 item { ChipRow(categories, picked, { picked = it; selected = emptyList() }, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 // The same song can be in a playlist twice, so its ID alone can't be the key.
-                itemsIndexed(shown, key = { index, song -> "$index/${song.id}" }) { _, song ->
+                itemsIndexed(shown, key = { index, song -> "$index/${song.id}" }) { index, song ->
                     val select = { selected = if (song.id in selected) selected - song.id else selected + song.id }
                     SongRow(
                         song,
@@ -207,6 +251,12 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                         // While songs are being selected, the whole row does that.
                         onText = { if (selected.isEmpty()) actions.navigator.open(Route(Place.TAGS, song.id)) else select() },
                         onOpen = { actions.play(Links.song(song.videoId), null) },
+                        onMenu = { single = song.id; dialog = "track" },
+                        // Positions mean something only in the whole collection, and while nothing is selected.
+                        onReorder = if (inPlaylist && picked == null && selected.isEmpty() && songs.size > 1) ({ steps ->
+                            val to = (index + steps).coerceIn(0, songs.size - 1)
+                            if (to != index) edit(resources.getString(R.string.moved)) { LibraryEdits.moveInCollection(it, route.id, index, to) }
+                        }) else null,
                     )
                 }
             }
@@ -254,7 +304,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                         }
                     }
                 }
-                IconAction(Icons.Move, stringResource(R.string.move_with_ai), { ask(move) }, tint)
+                IconAction(Icons.Move, stringResource(R.string.move_to), { dialog = "move" }, tint)
                 IconAction(
                     Icons.Heart,
                     stringResource(R.string.add_to_saved),
@@ -294,29 +344,72 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
                 dialog = null
                 edit(resources.getString(R.string.tag_deleted, name), listOf(tagKind to name)) { LibraryEdits.deleteTag(it, tagKind, name) }
             }
+            "track" -> {
+                val song = songs.find { it.id == single }
+                if (song == null) { dialog = null; single = null } else TrackMenuDialog(
+                    song,
+                    inPlaylist,
+                    { dialog = null; single = null },
+                ) { choice ->
+                    when (choice) {
+                        TrackChoice.OPEN -> { dialog = null; single = null; actions.play(Links.song(song.videoId), null) }
+                        TrackChoice.MOVE -> dialog = "move"
+                        TrackChoice.ADD -> dialog = "pick"
+                        TrackChoice.TAGS -> dialog = "tags"
+                        TrackChoice.DESCRIBE -> dialog = "describe"
+                        TrackChoice.DETAILS -> { dialog = null; single = null; actions.navigator.open(Route(Place.TAGS, song.id)) }
+                        TrackChoice.SAVED -> {
+                            dialog = null; single = null
+                            library.setSaved(listOf(song), !song.liked)
+                            actions.notify(resources.getString(if (song.liked) R.string.removed else R.string.added_label, song.title)) { library.setSaved(listOf(song), song.liked) }
+                        }
+                        TrackChoice.REMOVE -> {
+                            dialog = null; single = null
+                            edit(resources.getQuantityString(R.plurals.removed_from_collection, 1, 1)) { LibraryEdits.removeFromCollection(it, route.id, listOf(song.id)) }
+                        }
+                    }
+                }
+            }
+            "describe" -> songs.find { it.id == single }?.let { TrackDescriptionDialog(it, descriptions) { dialog = null; single = null } }
+            "move" -> MoveDialog(
+                ids.size,
+                allCollections.orEmpty(),
+                allMoods.orEmpty(),
+                allGenres.orEmpty(),
+                here,
+                { dialog = null; single = null },
+            ) { spot, label ->
+                dialog = null; single = null
+                edit(resources.getString(R.string.moved_to, label)) { LibraryEdits.moveSongs(it, here, spot, ids) }
+                selected = emptyList()
+            }
+            "sub" -> NameDialog(R.string.new_sub_collection, R.string.collection_name, "", R.string.create, { dialog = null }) { text ->
+                dialog = null
+                library.createSubCollection(route.id, text) { undo -> actions.notify(resources.getString(R.string.sub_collection_made, text.trim()), undo) }
+            }
             "pick" -> CollectionPickerDialog(
                 allCollections.orEmpty(),
                 if (inPlaylist) route.id else null,
-                { dialog = null },
+                { dialog = null; single = null },
                 { target ->
-                    dialog = null
+                    dialog = null; single = null
                     val label = allCollections?.find { it.id == target }?.name.orEmpty()
                     edit(resources.getString(R.string.added_to_collection, label)) { LibraryEdits.addToCollection(it, target, ids) }
                     selected = emptyList()
                 },
                 { text ->
-                    dialog = null
+                    dialog = null; single = null
                     edit(resources.getString(R.string.collection_made, text.trim())) { LibraryEdits.createCollection(it, text, ids) }
                     selected = emptyList()
                 },
             )
             "tags" -> TagEditDialog(
-                selected.size,
+                ids.size,
                 allGenres.orEmpty().map { it.name },
                 (SortPrompt.MOODS + allMoods.orEmpty().map { it.name }).distinct(),
-                { dialog = null },
+                { dialog = null; single = null },
             ) { action, kind, text ->
-                dialog = null
+                dialog = null; single = null
                 val clean = text.trim().lowercase()
                 when (action) {
                     TagAction.ADD -> edit(resources.getString(R.string.tag_added, clean)) { LibraryEdits.addTag(it, kind, text, ids) }
@@ -334,7 +427,7 @@ fun CollectionScreen(library: LibraryViewModel, assistant: AssistantViewModel, d
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DescriptionCard(text: String?, origin: String?, subject: Subject, descriptions: DescriptionViewModel, actions: AppActions, onAsk: () -> Unit) {
+fun DescriptionCard(text: String?, origin: String?, subject: Subject, descriptions: DescriptionViewModel, actions: AppActions, onAsk: (() -> Unit)? = null) {
     val mine = origin == Origin.USER
     val writing = subject in descriptions.busy
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -365,7 +458,7 @@ private fun DescriptionCard(text: String?, origin: String?, subject: Subject, de
                 if (text != null) {
                     TextButton({ descriptions.lock(subject, !mine) }) { Text(stringResource(if (mine) R.string.unlock_description else R.string.lock_description)) }
                 }
-                TextButton(onAsk) { Text(stringResource(R.string.edit_with_ai)) }
+                if (onAsk != null) TextButton(onAsk) { Text(stringResource(R.string.edit_with_ai)) }
             }
         }
     }
@@ -387,7 +480,7 @@ private fun DescriptionCard(text: String?, origin: String?, subject: Subject, de
 }
 
 @Composable
-private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onText: () -> Unit, onOpen: () -> Unit) {
+private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSelect: () -> Unit, onText: () -> Unit, onOpen: () -> Unit, onMenu: () -> Unit, onReorder: ((steps: Int) -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
@@ -408,7 +501,80 @@ private fun SongRow(song: LibrarySong, detail: String, selected: Boolean, onSele
                 }
             }
         }
-        SongText(song, detail, onText, Modifier.weight(1f))
+        SongText(song, detail, onText, Modifier.weight(1f), onLongClick = onMenu)
         IconAction(Icons.Open, stringResource(R.string.open_label, song.title), onOpen)
+        if (onReorder != null) DragHandle(song.title, onReorder)
     }
+}
+
+/** Drag up or down to move a song in its collection; the new place is worked out from how far the finger went. */
+@Composable
+private fun DragHandle(title: String, onReorder: (steps: Int) -> Unit) {
+    var dy by remember { mutableStateOf(0f) }
+    val row = with(androidx.compose.ui.platform.LocalDensity.current) { 76.dp.toPx() }
+    val label = stringResource(R.string.drag_to_reorder, title)
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = label }
+            .pointerInput(row) {
+                detectDragGestures(
+                    onDragStart = { dy = 0f },
+                    onDragEnd = { onReorder((dy / row).let { kotlin.math.round(it).toInt() }); dy = 0f },
+                    onDragCancel = { dy = 0f },
+                ) { change, drag -> change.consume(); dy += drag.y }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Menu, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+private fun inPlaylistNow(route: Route) = route.place == Place.PLAYLIST
+
+/** What a long press on a song offers. */
+enum class TrackChoice { OPEN, MOVE, ADD, TAGS, DESCRIBE, DETAILS, SAVED, REMOVE }
+
+/** The options of one song, which a long press on its row opens. */
+@Composable
+fun TrackMenuDialog(song: LibrarySong, inPlaylist: Boolean, onDismiss: () -> Unit, onChoose: (TrackChoice) -> Unit) {
+    val rows = buildList {
+        add(TrackChoice.OPEN to stringResource(R.string.open_label, song.title))
+        add(TrackChoice.MOVE to stringResource(R.string.move_to))
+        add(TrackChoice.ADD to stringResource(R.string.add_to_collection))
+        add(TrackChoice.TAGS to stringResource(R.string.edit_genres_moods))
+        add(TrackChoice.DESCRIBE to stringResource(R.string.song_description))
+        add(TrackChoice.DETAILS to stringResource(R.string.edit_tags))
+        add(TrackChoice.SAVED to stringResource(if (song.liked) R.string.remove_from_saved_menu else R.string.add_to_saved_menu))
+        if (inPlaylist) add(TrackChoice.REMOVE to stringResource(R.string.remove_from_collection))
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Column { Text(song.title, maxLines = 2); Text(song.detail(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+        text = {
+            Column {
+                for ((choice, label) in rows) {
+                    Text(label, Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onChoose(choice) }.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Edits the description of one song, which is then the user's own and locked against the AI. */
+@Composable
+fun TrackDescriptionDialog(song: LibrarySong, descriptions: DescriptionViewModel, onDismiss: () -> Unit) {
+    val current by remember(song.id) { descriptions.trackDescription(song.id) }.collectAsState(initial = null)
+    var draft by rememberSaveable(song.id, current?.text) { mutableStateOf(current?.text.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.song_description)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8)
+                Text(stringResource(R.string.edit_locks), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton({ descriptions.edit(Subject(SubjectKind.TRACK, song.id), draft); onDismiss() }) { Text(stringResource(R.string.save_text)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
