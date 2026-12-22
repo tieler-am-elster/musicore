@@ -26,8 +26,7 @@
     <!-- Assistant -->
     <string name="manage_chats">Manage chats</string>
     <string name="new_chat">New chat</string>
-    <string name="new_chat_title">What do you want to hear?</string>
-    <string name="new_chat_note">Ask for music, or for changes to your library. For example:</string>
+    <string name="welcome">Welcome.</string>
     <string name="chat_options">Chat options</string>
     <string name="options_for">Options for %1$s</string>
     <string name="rename">Rename</string>
@@ -369,6 +368,11 @@
     <string name="accent_green">Green</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_plum">Plum</string>
+    <string name="start_screen">Open the app on</string>
+    <string name="welcome_background">Welcome background</string>
+    <string name="noise_off">Off</string>
+    <string name="noise_subtle">Subtle</string>
+    <string name="noise_lively">Lively</string>
     <string name="colour_source">Colour source</string>
     <string name="wallpaper_colours">Use wallpaper colours</string>
     <string name="wallpaper_note">Android 12 and newer. Replaces the accent above.</string>
@@ -432,8 +436,15 @@
     <string name="backup_section">Backup</string>
     <string name="data_storage">Data and storage</string>
     <string name="data_storage_detail">Backup, space used and caches</string>
-    <string name="backup_not_built">Not built yet</string>
-    <string name="backup_not_built_note">Exporting and restoring will come later. Your library lives in this app\'s own storage until then.</string>
+    <string name="backup_what_title">One file with everything</string>
+    <string name="backup_what_note">Your library, chats and settings. The OpenRouter key stays out of it; enter it again after a restore.</string>
+    <string name="backup_working">Working…</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="restore_title">Replace what\'s in the app?</string>
+    <string name="restore_note">Your library, chats and settings will be replaced by the ones in the file. The app restarts. A copy of the current library is kept on this phone until the next restore.</string>
+    <string name="restore_confirm">Restore</string>
+    <string name="restore_failed">Can\'t restore: %1$s</string>
     <string name="export_backup">Export backup</string>
     <string name="restore_file">Restore from file</string>
     <string name="sort_detail">Moods and genres for every song</string>

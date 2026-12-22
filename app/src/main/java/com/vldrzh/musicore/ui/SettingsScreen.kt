@@ -28,12 +28,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import com.vldrzh.musicore.data.Backup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.vldrzh.musicore.AppSettingsViewModel
 import com.vldrzh.musicore.Connection
 import com.vldrzh.musicore.LibraryViewModel
 import com.vldrzh.musicore.Player
+import com.vldrzh.musicore.NoiseMode
 import com.vldrzh.musicore.R
 import com.vldrzh.musicore.SortViewModel
 import com.vldrzh.musicore.StorageViewModel
@@ -156,6 +164,16 @@ private fun AppearancePage(settings: AppSettingsViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+    SettingsGroup(R.string.start_screen) {
+        for ((tab, label) in listOf(Tab.ASSISTANT to R.string.assistant, Tab.LIBRARY to R.string.library, Tab.SAVED to R.string.saved)) {
+            radio(stringResource(label), "", settings.startTab == tab) { settings.chooseStartTab(tab) }
+        }
+    }
+    SettingsGroup(R.string.welcome_background) {
+        for ((mode, label) in listOf(NoiseMode.OFF to R.string.noise_off, NoiseMode.SUBTLE to R.string.noise_subtle, NoiseMode.LIVELY to R.string.noise_lively)) {
+            radio(stringResource(label), "", settings.noise == mode) { settings.chooseNoise(mode) }
         }
     }
     if (wallpaper) {
@@ -283,9 +301,31 @@ private fun PrivacyPage(assistant: AssistantViewModel, settings: AppSettingsView
 @Composable
 private fun DataPage(storage: StorageViewModel, library: LibraryViewModel, actions: AppActions) {
     SettingsGroup(R.string.backup_section) {
-        info(Icons.Info, stringResource(R.string.backup_not_built), stringResource(R.string.backup_not_built_note))
+        info(Icons.Info, stringResource(R.string.backup_what_title), stringResource(R.string.backup_what_note))
     }
-    SettingsButton(stringResource(R.string.export_backup), Icons.Upload, actions.notBuiltYet)
-    SettingsButton(stringResource(R.string.restore_file), Icons.Import, actions.notBuiltYet, ButtonKind.OUTLINED)
+    val saved = stringResource(R.string.backup_saved)
+    val failedExport = stringResource(R.string.backup_failed)
+    val failedRestore = stringResource(R.string.restore_failed)
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) storage.exportBackup(uri) { error -> actions.notify(if (error == null) saved else failedExport.format(error), null) }
+    }
+    var picked by remember { mutableStateOf<Uri?>(null) }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked = uri }
+    SettingsButton(stringResource(R.string.export_backup), Icons.Upload, { exporter.launch(Backup.suggestedName()) }, enabled = !storage.backingUp)
+    SettingsButton(stringResource(R.string.restore_file), Icons.Import, { importer.launch(arrayOf("*/*")) }, ButtonKind.OUTLINED, enabled = !storage.backingUp)
+    picked?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            title = { Text(stringResource(R.string.restore_title)) },
+            text = { Text(stringResource(R.string.restore_note)) },
+            confirmButton = {
+                TextButton({
+                    picked = null
+                    storage.restoreBackup(uri) { actions.notify(failedRestore.format(it), null) }
+                }) { Text(stringResource(R.string.restore_confirm)) }
+            },
+            dismissButton = { TextButton({ picked = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     DataSettings(storage, library, actions)
 }

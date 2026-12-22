@@ -8,6 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import com.vldrzh.musicore.assistant.AssistantOptions
+import com.vldrzh.musicore.ui.Tab
+
+/** How strongly the welcome background moves and shows. */
+enum class NoiseMode { OFF, SUBTLE, LIVELY }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -30,6 +34,13 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
     private val prefs = application.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
 
     var themeMode by mutableStateOf(ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
+        private set
+
+    /** The tab the app opens on when it starts fresh. */
+    var startTab by mutableStateOf(Tab.entries.find { it.name == prefs.getString("start_tab", null) } ?: Tab.ASSISTANT)
+        private set
+
+    var noise by mutableStateOf(NoiseMode.entries.find { it.name == prefs.getString("welcome_noise", null) } ?: NoiseMode.SUBTLE)
         private set
 
     /** Index into the accent list. */
@@ -61,6 +72,16 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
     fun chooseTheme(mode: ThemeMode) {
         themeMode = mode
         prefs.edit { putString("theme", mode.name) }
+    }
+
+    fun chooseStartTab(tab: Tab) {
+        startTab = tab
+        prefs.edit { putString("start_tab", tab.name) }
+    }
+
+    fun chooseNoise(mode: NoiseMode) {
+        noise = mode
+        prefs.edit { putString("welcome_noise", mode.name) }
     }
 
     fun chooseAccent(index: Int) {

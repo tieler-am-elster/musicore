@@ -25,6 +25,9 @@ interface MusicDao {
     @Query("SELECT COUNT(*) FROM tracks")
     fun trackCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM tracks")
+    suspend fun trackCountOnce(): Int
+
     @Query("SELECT COUNT(*) FROM playlists")
     fun playlistCount(): Flow<Int>
 }

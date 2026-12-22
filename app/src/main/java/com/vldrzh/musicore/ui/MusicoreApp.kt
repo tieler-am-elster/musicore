@@ -81,7 +81,7 @@ fun MusicoreApp(
     settings: AppSettingsViewModel,
     structure: StructureViewModel,
 ) {
-    val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator() }
+    val navigator = rememberSaveable(saver = Navigator.Saver) { Navigator(settings.startTab) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -144,7 +144,7 @@ fun MusicoreApp(
                 Box(Modifier.fillMaxSize()) {
                     when (shown.place) {
                         Place.HOME -> when (tab) {
-                            Tab.ASSISTANT -> AssistantScreen(assistant, add, library.player, actions)
+                            Tab.ASSISTANT -> AssistantScreen(assistant, add, library.player, settings.noise, actions)
                             Tab.LIBRARY -> LibraryScreen(library, assistant, add, descriptions, actions)
                             Tab.SAVED -> SavedScreen(library, descriptions, actions)
                         }
