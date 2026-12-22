@@ -110,6 +110,7 @@ fun AssistantScreen(assistant: AssistantViewModel, add: AddMusicViewModel, playe
             backLabel = stringResource(R.string.manage_chats),
         ) {
             if (chat != null) IconAction(Icons.Plus, stringResource(R.string.new_chat), assistant::newChat)
+            IconAction(Icons.Stats, stringResource(R.string.statistics), { actions.navigator.open(Route(Place.STATS)) })
             IconAction(Icons.Settings, stringResource(R.string.settings), { actions.navigator.open(Route(Place.SETTINGS)) })
         }
         Box(Modifier.weight(1f)) {

@@ -1,5 +1,6 @@
 package com.vldrzh.musicore.sorting
 
+import com.vldrzh.musicore.data.AiSpend
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -63,7 +64,7 @@ class OpenRouter(private val apiKey: String, private val model: String) : ChatMo
             body.put("plugins", JSONArray().put(search))
         }
         val (status, text) = request("chat/completions", body)
-        return parseCompletion(status, text)
+        return parseCompletion(status, text).also { AiSpend.record(model, it.cost) }
     }
 
     /** Checks the key without spending anything. */

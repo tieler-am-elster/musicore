@@ -10,9 +10,14 @@ import androidx.sqlite.execSQL
  * descriptions. A phone may hold any of them, so every step into version 7 looks at what is actually
  * there and adds only what is missing. It is safe to run on a database that already has everything.
  */
-val MIGRATIONS = (2..7).map { from ->
-    object : Migration(from, 8) {
-        override suspend fun migrate(connection: SQLiteConnection) = repairToVersion8(connection)
+val MIGRATIONS = (2..9).map { from ->
+    object : Migration(from, 10) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            // Version 8 (sub-collections, song descriptions) and 9 (statistics) were built apart, so a phone
+            // at 7, 8 or 9 may hold either, both or neither; both repairs only add what is missing.
+            repairToVersion8(connection)
+            addStatsTables(connection)
+        }
     }
 }.toTypedArray()
 
