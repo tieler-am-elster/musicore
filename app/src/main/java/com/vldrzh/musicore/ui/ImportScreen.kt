@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,8 +49,9 @@ fun ImportScreen(library: LibraryViewModel, actions: AppActions) {
     val state = library.importState
     var reviewing by rememberSaveable { mutableStateOf(false) }
     val playlists by library.playlists.collectAsState()
+    var takeout by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) library.importBackup(uri)
+        if (uri != null) if (takeout) library.importTakeout(uri) else library.importBackup(uri)
     }
     val startOver = {
         reviewing = false
@@ -74,7 +74,7 @@ fun ImportScreen(library: LibraryViewModel, actions: AppActions) {
         }
         Box(Modifier.weight(1f)) {
             when (step) {
-                1 -> Sources((state as? ImportState.Failed)?.let { it.reason ?: stringResource(R.string.import_failed) })
+                1 -> Sources(takeout, { takeout = it }, (state as? ImportState.Failed)?.let { it.reason ?: stringResource(R.string.import_failed) })
                 2 -> Progress(state)
                 else -> Review(playlists.orEmpty())
             }
@@ -84,7 +84,7 @@ fun ImportScreen(library: LibraryViewModel, actions: AppActions) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             when (step) {
-                1 -> BigButton(stringResource(R.string.choose_backup)) { picker.launch(ZIP_TYPES) }
+                1 -> BigButton(stringResource(if (takeout) R.string.choose_takeout else R.string.choose_backup)) { picker.launch(ZIP_TYPES) }
                 2 -> BigButton(stringResource(R.string.review), enabled = state is ImportState.Done) { reviewing = true }
                 else -> {
                     TextButton(startOver, Modifier.height(56.dp)) { Text(stringResource(R.string.start_over), fontSize = 16.sp) }
@@ -100,11 +100,11 @@ fun ImportScreen(library: LibraryViewModel, actions: AppActions) {
 }
 
 @Composable
-private fun Sources(error: String?) {
+private fun Sources(takeout: Boolean, onTakeout: (Boolean) -> Unit, error: String?) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.import_intro), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyLarge)
-        Source(Icons.File, stringResource(R.string.metrolist), stringResource(R.string.metrolist_source), available = true)
-        Source(Icons.Import, stringResource(R.string.youtube_music), stringResource(R.string.youtube_source), available = false)
+        Source(Icons.File, stringResource(R.string.metrolist), stringResource(R.string.metrolist_source), selected = !takeout) { onTakeout(false) }
+        Source(Icons.Import, stringResource(R.string.youtube_music), stringResource(R.string.youtube_source), selected = takeout) { onTakeout(true) }
         if (error != null) {
             Text(error, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
@@ -118,20 +118,21 @@ private fun Sources(error: String?) {
 }
 
 @Composable
-private fun Source(icon: ImageVector, title: String, detail: String, available: Boolean) {
+private fun Source(icon: ImageVector, title: String, detail: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        Modifier.fillMaxWidth().alpha(if (available) 1f else .6f),
-        RoundedCornerShape(20.dp),
-        if (available) scheme.primaryContainer else scheme.surface,
-        border = if (available) BorderStroke(2.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant),
+        onClick,
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) scheme.primaryContainer else scheme.surface,
+        border = if (selected) BorderStroke(2.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant),
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).background(scheme.secondaryContainer, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = scheme.onSecondaryContainer)
             }
             RowText(title, detail, Modifier.weight(1f), maxLines = 2)
-            if (available) Icon(Icons.Check, null, tint = scheme.primary)
+            if (selected) Icon(Icons.Check, null, tint = scheme.primary)
         }
     }
 }
