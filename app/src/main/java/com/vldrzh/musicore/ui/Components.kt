@@ -239,7 +239,7 @@ fun BoxScope.Picture(address: String) {
 
 /** The 56 dp cover in song rows. */
 @Composable
-fun SmallCover(seed: Int, name: String, videoId: String) {
+fun SmallCover(seed: Int, name: String, videoId: String, picture: String? = null) {
     val colors = coverColors(seed)
     Box(
         Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.background)
@@ -251,7 +251,7 @@ fun SmallCover(seed: Int, name: String, videoId: String) {
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 4.dp),
             color = colors.ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
         )
-        Cover(videoId)
+        if (picture != null) Picture(picture) else Cover(videoId)
     }
 }
 

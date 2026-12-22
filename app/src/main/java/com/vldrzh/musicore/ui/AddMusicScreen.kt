@@ -138,7 +138,7 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                             val title = hit.title
                             val artist = hit.details.firstOrNull { it.length > 0 && it != "Album" && it != "EP" && it != "Single" && !it.all(Char::isDigit) }
                             val known = albumKey(title, artist.orEmpty()) in libraryAlbums || albumKey(title, artist.orEmpty()) in add.addedAlbums
-                            PickRow(hit.browseId, title, hit.details.filter { it.isNotEmpty() }.joinToString(" · "), known, pickedAlbums.any { it.browseId == hit.browseId }) { add.toggle(hit) }
+                            PickRow(hit.browseId, title, hit.details.filter { it.isNotEmpty() }.joinToString(" · "), hit.picture, known, pickedAlbums.any { it.browseId == hit.browseId }) { add.toggle(hit) }
                         }
                     }
                 }
@@ -149,7 +149,7 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
                     LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         item { Text(stringResource(R.string.artist_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp)) }
                         items(state.artists, key = { it.channelId }) { hit ->
-                            PickRow(hit.channelId, hit.name, hit.details.joinToString(" · "), false, pickedArtists.any { it.channelId == hit.channelId }) { add.toggle(hit) }
+                            PickRow(hit.channelId, hit.name, hit.details.joinToString(" · "), hit.picture, false, pickedArtists.any { it.channelId == hit.channelId }) { add.toggle(hit) }
                         }
                     }
                 }
@@ -193,7 +193,7 @@ fun AddMusicScreen(add: AddMusicViewModel, actions: AppActions) {
 
 /** An album or artist from search: tapping picks it together with others. */
 @Composable
-private fun PickRow(id: String, title: String, detail: String, known: Boolean, selected: Boolean, onSelect: () -> Unit) {
+private fun PickRow(id: String, title: String, detail: String, picture: String?, known: Boolean, selected: Boolean, onSelect: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
@@ -201,7 +201,7 @@ private fun PickRow(id: String, title: String, detail: String, known: Boolean, s
             .heightIn(min = 72.dp).padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SmallCover(id.hashCode(), title, id)
+        SmallCover(id.hashCode(), title, id, picture)
         RowText(title, detail, Modifier.weight(1f).padding(horizontal = 12.dp))
         if (known) {
             Badge(stringResource(R.string.in_library), icon = Icons.Check)
