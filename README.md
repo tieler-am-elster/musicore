@@ -62,4 +62,4 @@ Kotlin, Jetpack Compose with Material 3, Room 3 (with exported schemas and migra
 
 ## License
 
-No license has been chosen yet.
+Released under the [MIT License](LICENSE).
