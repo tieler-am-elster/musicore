@@ -15,7 +15,7 @@ interface ImportDao {
      * take the backup's liked state; known playlists take the backup's name and songs.
      */
     @Transaction
-    suspend fun importLibrary(library: MetrolistLibrary): ImportResult {
+    suspend fun importLibrary(library: MetrolistLibrary, likesAreComplete: Boolean = true): ImportResult {
         val artists = artists()
         val artistsByChannel = artists.filter { it.channelId != null }.associateTo(HashMap<String?, Long>()) { it.channelId to it.id }
         val artistsByName = artists.filter { it.channelId == null }.associateTo(HashMap<String?, Long>()) { it.name to it.id }
@@ -34,7 +34,8 @@ interface ImportDao {
         for (song in library.songs) {
             val existing = tracks[song.videoId]
             if (existing != null) {
-                setLiked(existing, song.liked)
+                // A source that only knows some likes (Takeout) must not un-like songs.
+                if (song.liked || likesAreComplete) setLiked(existing, song.liked)
                 updated++
                 continue
             }
@@ -56,14 +57,17 @@ interface ImportDao {
             )
         }
 
+        var playlistCount = 0
         for (playlist in library.playlists) {
+            if (playlist.videoIds.isEmpty()) continue
+            playlistCount++
             val id = playlistId(playlist.id)?.also {
                 renamePlaylist(it, playlist.name)
                 clearPlaylist(it)
             } ?: insert(Playlist(name = playlist.name, metrolistId = playlist.id, youtubeId = playlist.youtubeId))
             insert(playlist.videoIds.mapIndexed { position, videoId -> PlaylistTrack(id, position, tracks.getValue(videoId)) })
         }
-        return ImportResult(newTracks = tracks.size - known, knownTracks = updated, playlists = library.playlists.size)
+        return ImportResult(newTracks = tracks.size - known, knownTracks = updated, playlists = playlistCount)
     }
 
     @Query("SELECT * FROM artists")
