@@ -24,6 +24,7 @@ import com.vldrzh.musicore.manage.LibraryManager
 import com.vldrzh.musicore.metrolist.InvalidBackupException
 import com.vldrzh.musicore.ui.Place
 import com.vldrzh.musicore.metrolist.MetrolistBackupReader
+import com.vldrzh.musicore.takeout.TakeoutReader
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -168,6 +169,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun <T> Flow<T>.shared(): StateFlow<T?> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun importTakeout(uri: Uri) {
+        if (importState == ImportState.Running) return
+        importState = ImportState.Running
+        viewModelScope.launch {
+            importState = try {
+                val takeout = withContext(Dispatchers.IO) {
+                    val app = getApplication<Application>()
+                    val zip = app.contentResolver.openInputStream(uri) ?: throw IOException("No content at the picked file")
+                    zip.use { TakeoutReader().read(it) }
+                }
+                ImportState.Done(database.importDao().importLibrary(takeout.library, likesAreComplete = false))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Musicore", "Takeout import failed", e)
+                ImportState.Failed((e as? InvalidBackupException)?.message)
+            }
+        }
+    }
 
     fun importBackup(uri: Uri) {
         if (importState == ImportState.Running) return
